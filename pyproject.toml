@@ -43,7 +43,7 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py311"
 lint.select = ["E", "F", "C90"]
 
 [tool.ruff.lint.mccabe]

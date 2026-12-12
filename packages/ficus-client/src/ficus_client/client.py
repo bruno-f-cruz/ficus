@@ -170,15 +170,28 @@ class FicusClient:
         data: dict[str, Any] = response.json()["config"]["data"]
         return data
 
+    # With a model: the validated model. `model` has no default here, so a call without one
+    # resolves to the dict overload below (it is required: keyword, or all four positional).
     @overload
     def get_config_safe(
         self,
         namespace: str,
         mode: str | None = None,
         scopes: dict[str, str] | None = None,
-        model: type[T] = ...,
+        *,
+        model: type[T],
     ) -> T: ...
 
+    @overload
+    def get_config_safe(
+        self,
+        namespace: str,
+        mode: str | None,
+        scopes: dict[str, str] | None,
+        model: type[T],
+    ) -> T: ...
+
+    # Without a model: the config's data.
     @overload
     def get_config_safe(
         self,
