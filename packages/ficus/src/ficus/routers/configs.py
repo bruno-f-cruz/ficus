@@ -1,7 +1,6 @@
-from typing import Annotated
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from ficus.core.exceptions import (
@@ -15,11 +14,10 @@ from ficus.schemas.configs import (
     AcrossConfigResponse,
     ConfigDataResponse,
     ConfigResponse,
+    ConfigData,
     DryRunResponse,
 )
 from ficus.services.configs import (
-    DEFAULT_MODE,
-    VALID_EXTENSIONS_TYPE,
     get_config,
     save_config,
     update_config,
@@ -28,6 +26,7 @@ from ficus.services.configs import (
 )
 from ficus.services.inspectors import resolve_across
 from ficus.services.preview import dry_run_save_config, preview_config
+from ficus.services.utils import DEFAULT_MODE, VALID_EXTENSIONS_TYPE
 from ficus.utils.dict_merge import _deep_update
 from .utils import data_store
 
@@ -36,7 +35,8 @@ router = APIRouter(prefix="/configs")
 
 class PreviewRequest(BaseModel):
     path: Path
-    data: dict
+    data: ConfigData
+
 
 # We want to support arbitrary scopes passed in as query parameters but there's not a natural way
 # to set that up with how fastapi, as it assumes dict arguments are passed in the body.
@@ -50,6 +50,7 @@ def _parse_scopes(request: Request, data_store: DataStore = Depends(data_store))
     params = request.query_params
     return {scope: params[scope] for scope in data_store.scopes if scope in params}
 
+
 # Since we're parsing scopes manually, FastAPI doesn't know to add scopes to the openapi spec,
 # so we have to tell it by injecting this bit into each endpoint's openapi_extra.
 scope_params_openapi = {
@@ -58,14 +59,14 @@ scope_params_openapi = {
             "name": "scopes",
             "in": "query",
             "required": False,
-            "schema": {
-                "type": "object",
-                "default": {}
-            },
-            "description": "Scope identifiers as query parameters. Example: `?hostname=host1&subject_id=123`",
+            "schema": {"type": "object", "default": {}},
+            "description": (
+                "Scope identifiers as query parameters. Example: `?hostname=host1&subject_id=123`"
+            ),
         }
     ]
 }
+
 
 @router.get("/{namespace}", openapi_extra=scope_params_openapi, response_model_exclude_unset=True)
 def get_config_endpoint(
@@ -95,7 +96,7 @@ def get_config_endpoint(
 
 @router.post("/{namespace}", openapi_extra=scope_params_openapi)
 def save_config_endpoint(
-    data: dict,
+    data: ConfigData,
     namespace: str,
     mode: str = DEFAULT_MODE,
     suffix: VALID_EXTENSIONS_TYPE | None = None,
@@ -108,17 +109,19 @@ def save_config_endpoint(
 ) -> ConfigResponse | DryRunResponse:
     try:
         if dry_run:
-            return DryRunResponse(changes=dry_run_save_config(
-                data_store,
-                namespace=namespace,
-                mode=mode,
-                scope_identifiers=scope_identifiers,
-                data=data,
-                suffix=suffix,
-                overwrite_defaults=overwrite_defaults,
-                append_new_fields_to_last_scope=append_new_fields_to_last_scope,
-                create_missing_namespace=create_missing_namespace,
-            ))
+            return DryRunResponse(
+                changes=dry_run_save_config(
+                    data_store,
+                    namespace=namespace,
+                    mode=mode,
+                    scope_identifiers=scope_identifiers,
+                    data=data,
+                    suffix=suffix,
+                    overwrite_defaults=overwrite_defaults,
+                    append_new_fields_to_last_scope=append_new_fields_to_last_scope,
+                    create_missing_namespace=create_missing_namespace,
+                )
+            )
         save_config(
             data_store,
             namespace,
@@ -141,7 +144,7 @@ def save_config_endpoint(
 
 @router.patch("/{namespace}", openapi_extra=scope_params_openapi)
 def update_config_endpoint(
-    data: dict,
+    data: ConfigData,
     namespace: str,
     mode: str = DEFAULT_MODE,
     suffix: VALID_EXTENSIONS_TYPE | None = None,
@@ -156,16 +159,18 @@ def update_config_endpoint(
             current = get_config(
                 data_store, namespace, mode=mode, scope_identifiers=scope_identifiers
             )
-            return DryRunResponse(changes=dry_run_save_config(
-                data_store,
-                namespace=namespace,
-                mode=mode,
-                scope_identifiers=scope_identifiers,
-                data=_deep_update(current.data, data),
-                suffix=suffix,
-                overwrite_defaults=overwrite_defaults,
-                append_new_fields_to_last_scope=append_new_fields_to_last_scope,
-            ))
+            return DryRunResponse(
+                changes=dry_run_save_config(
+                    data_store,
+                    namespace=namespace,
+                    mode=mode,
+                    scope_identifiers=scope_identifiers,
+                    data=_deep_update(current.data, data),
+                    suffix=suffix,
+                    overwrite_defaults=overwrite_defaults,
+                    append_new_fields_to_last_scope=append_new_fields_to_last_scope,
+                )
+            )
         update_config(
             data_store,
             namespace,
@@ -239,7 +244,7 @@ def get_all_modes_endpoint(
             data_store,
             namespace=namespace,
             scope_identifiers=scope_identifiers,
-            lowest_scope_only=lowest_scope_only
+            lowest_scope_only=lowest_scope_only,
         )
         return sorted(list(modes))
     except StoreUnavailableError:

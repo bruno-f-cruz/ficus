@@ -5,7 +5,8 @@ def test_discovery_across_stores(data_store):
     assert list_namespaces(data_store) == ["software_a", "test_delete_path_error"]
     assert list_scope_identifiers(data_store, "hostname") == ["w10dtburno", "w11dt000001"]
     assert list_scope_identifiers(data_store, "hostname", "software_a") == [
-        "w10dtburno", "w11dt000001"
+        "w10dtburno",
+        "w11dt000001",
     ]
     assert list_scope_identifiers(data_store, "hostname", "missing") == []
 

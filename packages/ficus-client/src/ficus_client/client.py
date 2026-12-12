@@ -12,8 +12,13 @@ import requests
 
 logger = getLogger(__name__)
 
+# The pydantic model a config is validated into.
+T = TypeVar("T", bound=BaseModel)
 
-def get_cache_dir(appname: str, appauthor: Optional[str] = None, version: Optional[str] = None) -> Path:
+
+def get_cache_dir(
+    appname: str, appauthor: Optional[str] = None, version: Optional[str] = None
+) -> Path:
     """Small method to construct a good cache directory for an application.
     Use platformdirs for more customization."""
     app_dir = platformdirs.site_data_dir(
@@ -27,7 +32,7 @@ def get_cache_dir(appname: str, appauthor: Optional[str] = None, version: Option
 
 
 class FicusClient:
-    """Client for an application to fetch/post configs from ficus, with local caching and validation.
+    """Client for an application to fetch/post configs from ficus, with caching and validation.
 
     Examples
     --------
@@ -45,7 +50,7 @@ class FicusClient:
         base_url: Optional[str] = None,
         cache_dir: Optional[Path] = None,
         raise_connection_errors: bool = False,
-    ):
+    ) -> None:
         if base_url is None:
             base_url = os.getenv("FICUS_BASE_URL", "http://eng-tools/ficus-dev")
         self.base_url = base_url
@@ -65,7 +70,7 @@ class FicusClient:
             if raise_connection_errors:
                 raise
 
-    def test_connection(self):
+    def test_connection(self) -> None:
         """Test connection to the Ficus server."""
         try:
             response = requests.get(self.base_url)
@@ -85,7 +90,7 @@ class FicusClient:
             logger.error(f"Failed to query scopes api: {e}")
             raise
 
-    def validate_scopes(self, scopes: set[str]):
+    def validate_scopes(self, scopes: set[str]) -> None:
         ficus_scopes = self.get_ficus_scopes()
         if not scopes.issubset(ficus_scopes):
             raise ValueError(f"Invalid scopes: {scopes - ficus_scopes}")
@@ -100,7 +105,7 @@ class FicusClient:
         mode_part = f"{mode}" if mode else ""
         return self.cache_dir / f"{namespace}_{scope_part}_{mode_part}.json"
 
-    def _expire_cache(self, cache_file: Path):
+    def _expire_cache(self, cache_file: Path) -> None:
         """Expire cache file and backdate with timestamp."""
         if cache_file.exists():
             timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -120,7 +125,9 @@ class FicusClient:
             logger.info(f"No cache file found at {cache_file}")
             return None
 
-        return json.loads(cached_data)
+        # The cache holds what _save_cache wrote: a config's data.
+        data: dict[str, Any] = json.loads(cached_data)
+        return data
 
     def _save_cache(
         self,
@@ -128,7 +135,7 @@ class FicusClient:
         mode: Optional[str],
         scopes: Optional[dict[str, str]],
         data: dict[str, Any],
-    ):
+    ) -> None:
         """Save data to cache file. If file exists, expire old cache. If data the same, skip."""
         curr = self._get_cache(namespace, mode, scopes)
         if curr == data:
@@ -147,7 +154,7 @@ class FicusClient:
         namespace: str,
         mode: Optional[str] = None,
         scopes: Optional[dict[str, str]] = None,
-    ):
+    ) -> dict[str, Any]:
         """Get config data complete with merged defaults and scope overrides."""
 
         url = f"{self.configs_url}/{namespace}"
@@ -159,19 +166,32 @@ class FicusClient:
         response = requests.get(url, params=params)
         response.raise_for_status()
         # TODO: Use models from ficus
-        return response.json()["config"]["data"]
+        # Ficus answers a ConfigDataResponse: the merged config's data is a mapping.
+        data: dict[str, Any] = response.json()["config"]["data"]
+        return data
 
-    T = TypeVar("T", bound=BaseModel)
-
+    # With a model: the validated model. `model` has no default here, so a call without one
+    # resolves to the dict overload below (it is required: keyword, or all four positional).
     @overload
     def get_config_safe(
         self,
         namespace: str,
         mode: str | None = None,
         scopes: dict[str, str] | None = None,
-        model: type[T] = ...,
+        *,
+        model: type[T],
     ) -> T: ...
 
+    @overload
+    def get_config_safe(
+        self,
+        namespace: str,
+        mode: str | None,
+        scopes: dict[str, str] | None,
+        model: type[T],
+    ) -> T: ...
+
+    # Without a model: the config's data.
     @overload
     def get_config_safe(
         self,
@@ -188,7 +208,10 @@ class FicusClient:
         scopes: dict[str, str] | None = None,
         model: type[T] | None = None,
     ) -> T | dict[str, Any]:
-        """Get (and cache) config data and merged scope overrides, falling back to cached data if errors."""
+        """Get (and cache) config data and merged scope overrides.
+
+        Falls back to the cached data on errors.
+        """
 
         try:
             data = self.get_config(namespace, mode, scopes)
@@ -206,6 +229,7 @@ class FicusClient:
                 raise
 
         # validate the data
+        config: T | dict[str, Any]
         if model is not None:
             try:
                 config = model.model_validate(data)
@@ -233,20 +257,20 @@ class FicusClient:
     def post_config_file(
         self,
         namespace: str,
-        config_data: dict,
+        config_data: dict[str, Any],
         mode: Optional[str] = None,
         scopes: Optional[dict[str, str]] = None,
         overwrite_defaults: bool = False,
         create_if_missing: bool = False,
         append_new_fields_to_last_scope: bool = False,
-    ):
+    ) -> None:
         """Post config data to save to the database.
 
         ``create_if_missing`` creates the namespace if Ficus doesn't have it yet (Ficus's
         ``create_missing_namespace``).
         """
         url = f"{self.configs_url}/{namespace}"
-        params = {"mode": mode} if mode else {}
+        params: dict[str, str | bool] = {"mode": mode} if mode else {}
         params.update(
             {
                 "overwrite_defaults": overwrite_defaults,

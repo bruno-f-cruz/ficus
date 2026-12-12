@@ -36,7 +36,7 @@ def get_leaf_data(
     scope_pair: tuple[str | None, str | None] = Depends(_validate_scope_pair),
     mode: str = DEFAULT_MODE,
     data_store: DataStore = Depends(data_store),
-) -> dict:
+) -> ConfigData:
     scope, scope_identifier = scope_pair
     try:
         data = read_leaf_data(data_store, namespace, scope, scope_identifier, mode)
@@ -51,7 +51,7 @@ def get_leaf_raw(
     scope_pair: tuple[str | None, str | None] = Depends(_validate_scope_pair),
     mode: str = DEFAULT_MODE,
     data_store: DataStore = Depends(data_store),
-) -> dict:
+) -> dict[str, str]:
     scope, scope_identifier = scope_pair
     try:
         content, suffix = read_leaf(data_store, namespace, scope, scope_identifier, mode)
@@ -69,7 +69,7 @@ def post_leaf_data(
     mode: str = DEFAULT_MODE,
     overwrite: bool = False,
     data_store: DataStore = Depends(data_store),
-):
+) -> ConfigData:
     scope, scope_identifier = scope_pair
     try:
         result = create_leaf_from_data(
@@ -96,7 +96,7 @@ def post_leaf_raw(
     content: str = Body(media_type="text/plain"),
     overwrite: bool = False,
     data_store: DataStore = Depends(data_store),
-):
+) -> dict[str, str]:
     scope, scope_identifier = scope_pair
     try:
         result = create_leaf(
@@ -121,7 +121,7 @@ def patch_leaf_data(
     scope_pair: tuple[str | None, str | None] = Depends(_validate_scope_pair),
     mode: str = DEFAULT_MODE,
     data_store: DataStore = Depends(data_store),
-):
+) -> ConfigData:
     scope, scope_identifier = scope_pair
     try:
         updated_data = update_leaf_data(
@@ -143,7 +143,7 @@ def delete_leaf_endpoint(
     scope_pair: tuple[str | None, str | None] = Depends(_validate_scope_pair),
     mode: str = DEFAULT_MODE,
     data_store: DataStore = Depends(data_store),
-):
+) -> dict[str, str]:
     scope, scope_identifier = scope_pair
     try:
         leaf_path = delete_leaf(data_store, namespace, scope, scope_identifier, mode)

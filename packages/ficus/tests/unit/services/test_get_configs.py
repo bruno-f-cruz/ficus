@@ -36,7 +36,9 @@ def test_get_config_with_identifier_name_return_config(data_store):
     scope_identifiers = {"hostname": "w11dt000001"}
 
     result = get_config(
-        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers,
+        data_store=data_store,
+        namespace=namespace,
+        scope_identifiers=scope_identifiers,
     )
 
     assert isinstance(result, ConfigObject)
@@ -52,10 +54,12 @@ def test_get_config_with_identifier_name_return_config(data_store):
 
 def test_get_config_with_identifier_names_return_config(data_store):
     namespace = "software_a"
-    scope_identifiers= {"hostname": "w11dt000001", "subject_id": "614173"}
+    scope_identifiers = {"hostname": "w11dt000001", "subject_id": "614173"}
 
     result = get_config(
-        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers,
+        data_store=data_store,
+        namespace=namespace,
+        scope_identifiers=scope_identifiers,
     )
 
     assert isinstance(result, ConfigObject)
@@ -77,8 +81,7 @@ def test_get_config_with_mode_return_config(data_store):
     mode = "config"
 
     result = get_config(
-        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers,
-        mode=mode
+        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers, mode=mode
     )
 
     assert isinstance(result, ConfigObject)
@@ -100,8 +103,7 @@ def test_get_config_with_mode_and_identifier_names_return_config(data_store):
     mode = "config"
 
     result = get_config(
-        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers,
-        mode=mode
+        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers, mode=mode
     )
 
     assert isinstance(result, ConfigObject)
@@ -185,8 +187,9 @@ def test_get_config_with_mode_and_identifier_names_return_config(data_store):
 
 def test_get_config_invalid_identifiers_return_invalid_scope_error(data_store):
     with pytest.raises(InvalidScopeError):
-        get_config(data_store=data_store, namespace="software_a",
-                   scope_identifiers={"fake_id": "FAKE"})
+        get_config(
+            data_store=data_store, namespace="software_a", scope_identifiers={"fake_id": "FAKE"}
+        )
 
 
 def test_get_config_invalid_namespace_returns_invalid_namespace_error(data_store):
@@ -197,7 +200,7 @@ def test_get_config_invalid_namespace_returns_invalid_namespace_error(data_store
         get_config(
             data_store=data_store,
             namespace=namespace,
-            scope_identifiers = scope_identifiers,
+            scope_identifiers=scope_identifiers,
             mode=mode,
         )
 
@@ -210,7 +213,7 @@ def test_get_config_invalid_mode_returns_config_not_found_error(data_store):
         get_config(
             data_store=data_store,
             namespace=namespace,
-            scope_identifiers = scope_identifiers,
+            scope_identifiers=scope_identifiers,
             mode=mode,
         )
 
@@ -223,11 +226,12 @@ def test_get_config_invalid_scope_identifier_raises_with_must_exist(data_store):
         get_config(
             data_store=data_store,
             namespace=namespace,
-            scope_identifiers = scope_identifiers,
+            scope_identifiers=scope_identifiers,
             scope_ids_must_exist={"subject_id"},
             mode=mode,
         )
-        
+
+
 def test_get_config_invalid_scope_identifier_is_fine(data_store):
     namespace = "software_a"
     scope_identifiers = {"subject_id": "bad_subject_id"}
@@ -235,9 +239,10 @@ def test_get_config_invalid_scope_identifier_is_fine(data_store):
     get_config(
         data_store=data_store,
         namespace=namespace,
-        scope_identifiers = scope_identifiers,
+        scope_identifiers=scope_identifiers,
         mode=mode,
     )
+
 
 def test_get_config_mode_default_return_defaults(data_store):
     """
@@ -261,42 +266,41 @@ def test_get_config_mode_default_return_defaults(data_store):
 #
 #
 def test_get_override_stack_with_default_mode_return_stack(data_store):
-    namespace="software_a"
+    namespace = "software_a"
     scope_identifiers = {}
     mode = "default"
 
     result = get_override_stack(
-        data_store=data_store, namespace=namespace,
-        scope_identifiers=scope_identifiers, mode=mode
+        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers, mode=mode
     )
 
     assert result == [
         data_store.rootdir / Path("defaults/software_a/default.yml"),
     ]
 
+
 def test_get_override_stack_with_namespace_and_mode_return_stack(data_store):
-    namespace="software_a"
+    namespace = "software_a"
     scope_identifiers = {}
     mode = "config"
 
     result = get_override_stack(
-        data_store=data_store, namespace=namespace,
-        scope_identifiers=scope_identifiers, mode=mode
+        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers, mode=mode
     )
 
     assert result == [
         data_store.rootdir / Path("defaults/software_a/default.yml"),
-        data_store.rootdir / Path("defaults/software_a/config.yml")
+        data_store.rootdir / Path("defaults/software_a/config.yml"),
     ]
 
+
 def test_get_override_stack_with_multi_scopes_and_mode_return_stack(data_store):
-    namespace="software_a"
+    namespace = "software_a"
     scope_identifiers = {"hostname": "w11dt000001", "subject_id": "614173"}
     mode = "config"
 
     result = get_override_stack(
-        data_store=data_store, namespace=namespace,
-        scope_identifiers=scope_identifiers, mode=mode
+        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers, mode=mode
     )
 
     assert result == [
@@ -305,10 +309,11 @@ def test_get_override_stack_with_multi_scopes_and_mode_return_stack(data_store):
         data_store.rootdir / Path("hostname/w11dt000001/software_a/default.json"),
         data_store.rootdir / Path("hostname/w11dt000001/software_a/config.yml"),
         data_store.rootdir / Path("subject_id/614173/software_a/default.json"),
-        data_store.rootdir / Path("subject_id/614173/software_a/config.yml")
+        data_store.rootdir / Path("subject_id/614173/software_a/config.yml"),
     ]
 
-#def test_get_override_stack_with_filenames_of_different_extensions_return_stack(data_store):
+
+# def test_get_override_stack_with_filenames_of_different_extensions_return_stack(data_store):
 # TODO
 
 
@@ -324,7 +329,7 @@ def test_get_override_stack_with_multi_scopes_and_mode_return_stack(data_store):
 #     assert result == ["config.yml", "default.json"]
 
 
-#def test_get_all_files_with_identifier_names_and_partial_filename_return_files(zk_mock):
+# def test_get_all_files_with_identifier_names_and_partial_filename_return_files(zk_mock):
 #    scope_identifiers= {"hostname": "w11dt000001", "subject_id": "614173"}
 #    filename = "conf"  # partial filename, still matches
 #
@@ -340,12 +345,12 @@ def test_get_override_stack_with_multi_scopes_and_mode_return_stack(data_store):
 #    ]
 #
 #
-#def test_get_all_files_invalid_identifier_names_return_invalid_scope_error(zk_mock):
+# def test_get_all_files_invalid_identifier_names_return_invalid_scope_error(zk_mock):
 #    with pytest.raises(InvalidScopeError):
 #        get_all_files(namespace="software_a", scope_identifiers={"badbad": "123"})
 #
 #
-#@pytest.mark.parametrize(
+# @pytest.mark.parametrize(
 #    "params",
 #    [
 #        # Bad namespace
@@ -353,7 +358,7 @@ def test_get_override_stack_with_multi_scopes_and_mode_return_stack(data_store):
 #        # Bad identifier value
 #        {"namespace": "", "scope_identifiers": {"subject_id": "badbad"}},
 #    ],
-#)
-#def test_get_all_files_invalid_file_identifier_return_config_not_found_error(zk_mock, params):
+# )
+# def test_get_all_files_invalid_file_identifier_return_config_not_found_error(zk_mock, params):
 #    with pytest.raises(ConfigNotFoundError) as err:
 #        get_all_files(namespace=params["namespace"], scope_identifiers=params["scope_identifiers"])

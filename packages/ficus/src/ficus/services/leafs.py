@@ -1,10 +1,14 @@
+from pathlib import Path
+
 from ficus.database.data_store import DataStore
+from ficus.schemas.configs import ConfigData
 from ficus.services.utils import (
     DEFAULT_MODE,
     DEFAULT_SUFFIX,
     SUFFIX_STR_TYPE,
     _file_path_from_parts,
     _get_all_search_paths,
+    _scope_identifiers_from_parts,
     _validate_and_convert_to_dict,
     _validate_and_convert_to_bytes,
 )
@@ -46,15 +50,17 @@ def read_leaf(
     content = data_store.read(file).decode()
     return content, file.suffix
 
+
 def read_leaf_data(
     data_store: DataStore,
     namespace: str,
     scope: str | None = None,
     scope_identifier: str | None = None,
     mode: str = DEFAULT_MODE,
-) -> dict:
+) -> ConfigData:
     content, suffix = read_leaf(data_store, namespace, scope, scope_identifier, mode)
     return _validate_and_convert_to_dict(suffix, content.encode())
+
 
 def create_leaf(
     data_store: DataStore,
@@ -65,9 +71,9 @@ def create_leaf(
     mode: str = DEFAULT_MODE,
     content: str = "",
     overwrite: bool = False,
-)-> str:
+) -> str:
     """Create a single leaf based on namespace, mode, scope, and identifier."""
-    scope_identifiers = {scope: scope_identifier} if scope is not None else None
+    scope_identifiers = _scope_identifiers_from_parts(scope, scope_identifier)
     paths = _get_all_search_paths(data_store, namespace, scope_identifiers)
     folder = paths[-1]
     filename = f"{mode}{suffix}"
@@ -81,16 +87,17 @@ def create_leaf(
         data_store.create(file_path, content.encode())
     return content
 
+
 def create_leaf_from_data(
     data_store: DataStore,
     namespace: str,
-    data: dict,
+    data: ConfigData,
     suffix: SUFFIX_STR_TYPE = DEFAULT_SUFFIX,
     scope: str | None = None,
     scope_identifier: str | None = None,
     mode: str = DEFAULT_MODE,
     overwrite: bool = False,
-) -> dict:
+) -> ConfigData:
     new_content = create_leaf(
         data_store=data_store,
         namespace=namespace,
@@ -103,14 +110,15 @@ def create_leaf_from_data(
     )
     return _validate_and_convert_to_dict(suffix, new_content.encode())
 
+
 def update_leaf_data(
     data_store: DataStore,
     namespace: str,
-    data: dict,
+    data: ConfigData,
     scope: str | None = None,
     scope_identifier: str | None = None,
     mode: str = DEFAULT_MODE,
-) -> dict:
+) -> ConfigData:
     content, suffix = read_leaf(data_store, namespace, scope, scope_identifier, mode)
     current_data = _validate_and_convert_to_dict(suffix, content.encode())
     updated_data = _deep_update(current_data, data)
@@ -126,12 +134,15 @@ def update_leaf_data(
     )
     return result_data
 
+
 def delete_leaf(
     data_store: DataStore,
     namespace: str,
     scope: str | None = None,
     scope_identifier: str | None = None,
     mode: str = DEFAULT_MODE,
-):
+) -> Path:
+    """Delete one leaf; return its path."""
     file = _file_path_from_parts(data_store, namespace, mode, scope, scope_identifier)
     data_store.delete(file)
+    return file

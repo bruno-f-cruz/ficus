@@ -1,6 +1,11 @@
 import sys
 from logging import FileHandler
+from typing import TYPE_CHECKING
+
 from loguru import logger
+
+if TYPE_CHECKING:
+    from loguru import HandlerConfig
 
 DEFAULT_FORMAT = (
     "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
@@ -11,17 +16,17 @@ DEFAULT_FORMAT = (
 )
 
 
-FILE_HANDLER = {
+FILE_HANDLER: "HandlerConfig" = {
     "sink": FileHandler("app.log"),
     "format": DEFAULT_FORMAT,
 }
 
 
-CONSOLE_HANDLER = {
+CONSOLE_HANDLER: "HandlerConfig" = {
     "sink": sys.stdout,
     "format": DEFAULT_FORMAT,
 }
 
 
-def setup_logging():
+def setup_logging() -> None:
     logger.configure(handlers=[FILE_HANDLER, CONSOLE_HANDLER])

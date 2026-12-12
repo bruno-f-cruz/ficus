@@ -37,6 +37,7 @@ class ConfigObject(BaseModel):
     override_stack: list[Path]
     leaves: list["Leaf"] | None = None
 
+
 class LeafRef(BaseModel):
     """Identifies one leaf (one config file) in the store."""
 
@@ -51,6 +52,7 @@ class Leaf(LeafRef):
     """A leaf plus its parsed contents."""
 
     data: ConfigData
+
 
 class FieldDeclaration(BaseModel):
     field: str

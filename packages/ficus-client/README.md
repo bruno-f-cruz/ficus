@@ -18,19 +18,21 @@ pip install ficus-client   # or: uv add ficus-client
 from ficus_client import FicusClient, get_cache_dir
 from pydantic_settings import BaseSettings
 
+
 class MyConfigModel(BaseSettings):
     param1: str
     param2: int
 
+
 client = FicusClient(ficus_url, cache_dir=get_cache_dir("my_app", "my_organization"))
-config = client.get_config_safe("my_app", model=MyConfigModel)"
+config = client.get_config_safe("my_app", model=MyConfigModel)
 
 # Alternately, with a more specific scope:
 client.get_config_safe(
     "my_app",
     mode="high_freq",
     scopes={"hostname": os.getenv("COMPUTERNAME", "unknown")},
-    model=MyConfigModel
+    model=MyConfigModel,
 )
 ```
 

@@ -1,5 +1,5 @@
 import json
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     ``GET /v1/settings`` returns these, so a secret added here must be a ``SecretStr``
     (it is shown as ``**********``).
     """
+
     # Scope precedence, lowest first: configs merge defaults, then these in this order.
     scopes: list[str] = ["hostname", "subject_id"]
     store: Literal["zookeeper", "file_system"] = "zookeeper"
@@ -32,7 +33,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("scopes", mode="after")
-    def validate_scopes(cls, v):
+    @classmethod
+    def validate_scopes(cls, v: list[str]) -> list[str]:
         if "mode" in v:
             raise ValueError("'mode' cannot be a Scope.")
         if len(set(v)) != len(v):
@@ -41,20 +43,20 @@ class Settings(BaseSettings):
 
     @field_validator("zk_hosts", mode="before")
     @classmethod
-    def split_zk_hosts(cls, v):
+    def split_zk_hosts(cls, v: Any) -> Any:
         if isinstance(v, str):
             v = json.loads(v) if v.lstrip().startswith("[") else v.split(",")
         return [host.strip() for host in v if host.strip()] if isinstance(v, list) else v
 
     @field_validator("root_path", mode="after")
     @classmethod
-    def normalize_root_path(cls, v):
+    def normalize_root_path(cls, v: str) -> str:
         v = v.strip().strip("/")
         return f"/{v}" if v else ""
 
     @field_validator("log_level", mode="before")
     @classmethod
-    def upper_log_level(cls, v):
+    def upper_log_level(cls, v: Any) -> Any:
         return v.upper() if isinstance(v, str) else v
 
 

@@ -13,7 +13,8 @@ def list_scope_identifiers(
     identifiers = data_store.list_directories(data_store.rootdir / scope)
     if namespace is not None:
         identifiers = [
-            identifier for identifier in identifiers
+            identifier
+            for identifier in identifiers
             if data_store.exists(data_store.rootdir / scope / identifier / namespace)
             and data_store.list_files(data_store.rootdir / scope / identifier / namespace)
         ]

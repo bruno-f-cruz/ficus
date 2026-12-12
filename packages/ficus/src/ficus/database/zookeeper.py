@@ -1,4 +1,6 @@
-#from contextlib import contextmanager
+from collections.abc import Callable, Sequence
+from types import TracebackType
+from typing import Literal, ParamSpec, Protocol, TypeVar
 
 from kazoo.client import KazooClient, KazooState
 from kazoo.handlers.threading import KazooTimeoutError
@@ -28,8 +30,19 @@ ZK_UNAVAILABLE_ERRORS = (
     RetryFailedError,
 )
 
+P = ParamSpec("P")
+R = TypeVar("R")
+
+
+class ZnodeStat(Protocol):
+    """The part of kazoo's ``ZnodeStat`` used here (kazoo has no type hints)."""
+
+    version: int
+
+
 # Reads retry through a brief disconnect
 READ_RETRY = KazooRetry(max_tries=3, delay=0.1, backoff=2, max_delay=1.0)
+
 
 class ZKConnection:
     """One ZooKeeper connection shared by every call on a store, opened on first use.
@@ -76,7 +89,12 @@ class ZKConnection:
         if not self._connected.wait(self.timeout):
             raise StoreUnavailableError("Zookeeper connection lost, service unavailable")
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> Literal[False]:
         # Return False to let exceptions propagate normally
         return False
 
@@ -91,8 +109,14 @@ class ZKConnection:
 class ZKStore(DataStore):
     """CRUD functions for Zookeeper-based data store."""
 
-    def __init__(self, hosts: list[str], rootdir: Path | str, scopes: set[str],
-                 create_missing_scopes: bool = True, timeout: float = 15.0):
+    def __init__(
+        self,
+        hosts: list[str],
+        rootdir: Path | str,
+        scopes: Sequence[str],
+        create_missing_scopes: bool = True,
+        timeout: float = 15.0,
+    ) -> None:
         """
         Parameters
         ----------
@@ -105,27 +129,30 @@ class ZKStore(DataStore):
         self.hosts = hosts
         self.timeout = timeout
         self._connection = ZKConnection(hosts, timeout)
-        self._path_versions = {}  # dict of all file reads to track versions
-                                  # when calling update() on the same path.
-        super().__init__(rootdir=rootdir, scopes=scopes,
-                         create_missing_scopes=create_missing_scopes)
+        # Version of every path read, to detect when update() races another writer.
+        self._path_versions: dict[str, int] = {}
+        super().__init__(
+            rootdir=rootdir, scopes=scopes, create_missing_scopes=create_missing_scopes
+        )
 
     def close(self) -> None:
         self._connection.close()
 
-    def _read(self, func, *args, **kwargs):
+    def _read(self, func: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
         """Call a read-only or idempotent ZooKeeper command, retrying a brief disconnect."""
-        def attempt():
+
+        def attempt() -> R:
             self._connection.ensure_connected()
             return func(*args, **kwargs)
 
         try:
             # A copy per call: a KazooRetry counts its attempts, so one can't be shared by threads.
-            return READ_RETRY.copy()(attempt)
+            result: R = READ_RETRY.copy()(attempt)
+            return result
         except ZK_UNAVAILABLE_ERRORS as error:
             raise StoreUnavailableError("Zookeeper connection lost, service unavailable") from error
 
-    def _write(self, func, *args, **kwargs):
+    def _write(self, func: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
         """Call a ZooKeeper command that changes data: once, no retry."""
         self._connection.ensure_connected()
         try:
@@ -147,8 +174,9 @@ class ZKStore(DataStore):
     def read(self, path: Path | str) -> bytes:
         path = self._sanitize(path)
         with self._connection as zk:
-            data = None
             try:
+                data: bytes
+                stat: ZnodeStat
                 data, stat = self._read(zk.get, path.as_posix())
                 # Save stat to check if the path was altered when we try an update later.
                 self._path_versions[path.as_posix()] = stat.version
@@ -162,11 +190,12 @@ class ZKStore(DataStore):
             # force if specified, or if we've never read the data in the first place.
             version = -1 if force else self._path_versions.get(path.as_posix(), -1)
             try:
-                stat = self._write(zk.set, path.as_posix(), data, version=version)
+                stat: ZnodeStat = self._write(zk.set, path.as_posix(), data, version=version)
                 self._path_versions[path.as_posix()] = stat.version
             except ZKBadVersionError:
-                raise BadVersionError(f"Content at {path} has been updated by "
-                                      f"another entity since reading.")
+                raise BadVersionError(
+                    f"Content at {path} has been updated by another entity since reading."
+                )
 
     def delete(self, path: Path | str, recursive: bool = False) -> None:
         path = self._sanitize(path)
@@ -182,15 +211,15 @@ class ZKStore(DataStore):
     def exists(self, path: Path | str) -> bool:
         path = self._sanitize(path)
         with self._connection as zk:
-            exists = self._read(zk.exists, path.as_posix())
-            return exists
-            #return zk.exists(path.as_posix())
+            # kazoo returns the node's stat, or None if it does not exist.
+            return bool(self._read(zk.exists, path.as_posix()))
 
     def is_file(self, path: Path | str) -> bool:
         path = self._sanitize(path)
         with self._connection as zk:
+            data: bytes
             data, _ = self._read(zk.get, path.as_posix())
-            children: list = self._read(zk.get_children, path.as_posix())
+            children: list[str] = self._read(zk.get_children, path.as_posix())
             is_file = len(children) == 0 and len(data) > 0
             return is_file
 
@@ -201,7 +230,7 @@ class ZKStore(DataStore):
         with self._connection as zk:
             if self.is_file(path):
                 raise ValueError(f"Cannot list files on a file: {path}")
-            children: list = self._read(zk.get_children, path.as_posix())
+            children: list[str] = self._read(zk.get_children, path.as_posix())
             files = [child for child in children if self.is_file(path / child)]
             return files
 
@@ -210,5 +239,5 @@ class ZKStore(DataStore):
         if not self.exists(path):
             raise FileNotFoundError(f"Path {path} does not exist.")
         with self._connection as zk:
-            children = self._read(zk.get_children, path.as_posix())
+            children: list[str] = self._read(zk.get_children, path.as_posix())
             return [child for child in children if not self.is_file(path / child)]

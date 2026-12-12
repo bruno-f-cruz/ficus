@@ -164,9 +164,7 @@ def _store(zk):
 
 @pytest.fixture
 def no_retry_sleep(monkeypatch):
-    monkeypatch.setattr(
-        zookeeper, "READ_RETRY", KazooRetry(max_tries=3, sleep_func=lambda _: None)
-    )
+    monkeypatch.setattr(zookeeper, "READ_RETRY", KazooRetry(max_tries=3, sleep_func=lambda _: None))
 
 
 def test_a_read_retries_through_a_brief_disconnect(no_retry_sleep):
@@ -196,6 +194,7 @@ def test_a_write_is_not_retried(no_retry_sleep):
 )
 def test_an_unreachable_store_is_503_not_404(filesys_store, monkeypatch, url):
     """The config routes turn other errors into 404s; an outage must still be a 503."""
+
     def unavailable(path):
         raise StoreUnavailableError("Zookeeper connection lost, service unavailable")
 

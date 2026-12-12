@@ -15,15 +15,15 @@ class Node:
 
 def print_node(node: Node, indentation=0):
     """Convenience function to print a node structure."""
-    print(" "*indentation + f"Node(name={node.name}", end="")
+    print(" " * indentation + f"Node(name={node.name}", end="")
     print(f", value={node.value}" if node.value else "", end="")
     if node.children:
         print(", ", end="")
         print()
-        print(" "*(indentation+4) + f"children=")
+        print(" " * (indentation + 4) + "children=")
         for child_name, child_value in node.children.items():
-            print_node(child_value, indentation=8+indentation)
-        print(" "*indentation + ")")
+            print_node(child_value, indentation=8 + indentation)
+        print(" " * indentation + ")")
     else:
         print(")")
 
@@ -97,7 +97,7 @@ class FakeZK:
                 raise Exception(f"Unsupported file type: {filename}")
         except (json.JSONDecodeError, yaml.YAMLError, UnicodeDecodeError):
             processed_data = None
-            pass  # zookeeper saves data even if cant decode
+            pass  # zookeeper saves data even if can't decode
 
         try:
             for part in parts[:-1]:

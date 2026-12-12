@@ -20,9 +20,7 @@ def test_defaults():
     assert settings.log_level == "INFO"
 
 
-@pytest.mark.parametrize(
-    "value", ["zk1:2181, zk2:2181", '["zk1:2181", "zk2:2181"]']
-)
+@pytest.mark.parametrize("value", ["zk1:2181, zk2:2181", '["zk1:2181", "zk2:2181"]'])
 def test_zk_hosts_from_env_comma_separated_or_json(monkeypatch, value):
     monkeypatch.setenv("ZK_HOSTS", value)
     assert Settings().zk_hosts == ["zk1:2181", "zk2:2181"]
@@ -80,6 +78,7 @@ def test_env_example_parses(monkeypatch):
 
     example = Path(__file__).parents[2] / ".env.example"
     assert Settings(_env_file=example).model_dump() == Settings().model_dump()
+
 
 def test_scopes_keep_their_order():
     assert Settings().scopes == ["hostname", "subject_id"]
