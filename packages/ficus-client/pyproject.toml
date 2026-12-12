@@ -1,6 +1,7 @@
 [project]
 name = "ficus-client"
-version = "0.3.0"
+# Derived from the git tag (`vX.Y.Z`), shared with the `ficus` server: see [tool.hatch.version].
+dynamic = ["version"]
 description = "Python client for the Ficus configuration server, with pydantic validation and local caching"
 readme = "README.md"
 license = "MIT"
@@ -26,5 +27,14 @@ Issues = "https://github.com/AllenNeuralDynamics/ficus/issues"
 Changelog = "https://github.com/AllenNeuralDynamics/ficus/releases"
 
 [build-system]
-requires = ["uv_build>=0.8.22,<0.14"]
-build-backend = "uv_build"
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+# The repo root (with .git) is two levels up; in an sdist the version comes from PKG-INFO.
+raw-options = { search_parent_directories = true, fallback_version = "0.0.0" }
+
+[tool.uv]
+# Rebuild the editable install when the commit or tags change, so the version stays current.
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]

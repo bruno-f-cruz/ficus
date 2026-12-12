@@ -1,6 +1,7 @@
 [project]
 name = "ficus"
-version = "0.3.0"
+# Derived from the git tag (`vX.Y.Z`), shared with `ficus-client`: see [tool.hatch.version].
+dynamic = ["version"]
 description = "API to handle pulling configuration from SIPE's internal zookeeper server and potentially other config datastores"
 requires-python = ">=3.11"
 dependencies = [
@@ -13,5 +14,15 @@ dependencies = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+# The repo root (with .git) is two levels up. The Docker build has no .git
+# (see .dockerignore), so the image falls back to 0.0.0.
+raw-options = { search_parent_directories = true, fallback_version = "0.0.0" }
+
+[tool.uv]
+# Rebuild the editable install when the commit or tags change, so the version stays current.
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]

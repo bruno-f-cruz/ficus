@@ -1,0 +1,49 @@
+name: Check release tag
+description: >-
+  Fails unless the release tag is a version both PyPI (PEP 440) and container
+  tags (semver) accept, vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N, and unless its
+  pre-release part agrees with the release's "pre-release" flag.
+  The single source of the tag rules: see "Releasing" in the README.
+
+inputs:
+  tag:
+    description: The release tag, e.g. github.event.release.tag_name
+    required: true
+  prerelease:
+    description: The release's pre-release flag, e.g. github.event.release.prerelease
+    required: true
+
+outputs:
+  version:
+    description: The tag without its leading "v", e.g. 0.4.0 or 0.4.0-rc.1
+    value: ${{ steps.check.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        PRERELEASE: ${{ inputs.prerelease }}
+      run: |
+        pattern='^v([0-9]+\.[0-9]+\.[0-9]+)(-(alpha|beta|rc)\.[0-9]+)?$'
+        if [[ "$TAG" =~ $pattern ]]; then
+          pre_part="${BASH_REMATCH[2]}"
+        else
+          echo "::error title=Invalid release tag::'$TAG' is not vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N, e.g. v0.4.0 or v0.4.0-rc.1. Delete the release and its tag, then release again with a valid tag."
+          exit 1
+        fi
+
+        if [[ -n "$pre_part" ]]; then tag_is_pre=true; else tag_is_pre=false; fi
+        if [[ "$tag_is_pre" != "$PRERELEASE" ]]; then
+          if [[ "$tag_is_pre" == true ]]; then
+            echo "::error title=Pre-release mismatch::'$TAG' is a pre-release version, but the release is not marked as a pre-release."
+          else
+            echo "::error title=Pre-release mismatch::The release is marked as a pre-release, but '$TAG' has no -alpha.N, -beta.N or -rc.N part."
+          fi
+          exit 1
+        fi
+
+        echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+        echo "Release tag '$TAG' is valid (version ${TAG#v}, pre-release: $tag_is_pre)."
