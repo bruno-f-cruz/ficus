@@ -1,20 +1,44 @@
-[project]
-name = "ficus"
-version = "0.3.0"
-description = "API to handle pulling configuration from SIPE's internal zookeeper server and potentially other config datastores"
-readme = "README.md"
-requires-python = ">=3.11"
-dependencies = [
-    "fastapi[standard]>=0.115.12",
-    "glom>=25.12.0",
-    "kazoo>=2.10.0",
-    "loguru>=0.7.3",
-    "pydantic-settings>=2.13.1",
-    "types-pyyaml>=6.0.12.20250516",
+# Workspace root: holds no package of its own, only shared tooling.
+#   packages/ficus         server  (published as a container)
+#   packages/ficus-client  client  (published to PyPI)
+
+[tool.uv.workspace]
+members = [
+    "packages/ficus",
+    "packages/ficus-client",
+]
+
+[tool.uv.sources]
+ficus = { workspace = true }
+ficus-client = { workspace = true }
+
+[tool.uv]
+default-groups = ["dev"]
+
+[dependency-groups]
+dev = [
+    "ficus",
+    "ficus-client",
+    "codespell>=2.4.1",
+    "mypy>=1.15.0",
+    "pytest>=8.3.5",
+    "responses>=0.25",
+    "ruff>=0.15.15",
+    "uvicorn>=0.34",
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "tests"]
+# importlib mode: both packages have a `tests/` folder, so module names must not collide.
+# `packages/ficus` on the path keeps the server tests' `from tests.zk_data import ...` working.
+addopts = "--import-mode=importlib"
+testpaths = [
+    "packages/ficus/tests",
+    "packages/ficus-client/tests",
+]
+pythonpath = ["packages/ficus"]
+markers = [
+    "integration: tests that run against a live Ficus server instance",
+]
 
 [tool.ruff]
 line-length = 100
@@ -24,18 +48,11 @@ lint.select = ["E", "F", "C90"]
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[dependency-groups]
-dev = [
-    "mypy>=1.15.0",
-    "pytest>=8.3.5",
-    "ruff>=0.11.5",
-    "tox>=4.25.0",
-    "tox-uv>=1.25.0",
-]
-
 [tool.mypy]
+# `uv run mypy` checks both packages, as CI does.
+files = ["packages/ficus/src", "packages/ficus-client/src"]
+strict = true
 ignore_missing_imports = true
+
+[tool.codespell]
+skip = '.git,*.pdf,*.svg,uv.lock,*.lock,.venv'
