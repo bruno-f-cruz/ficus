@@ -11,7 +11,6 @@ from ficus.core.exceptions import (
     PathNotFoundError,
     UnsupportedFileTypeError,
     InvalidScopeIdentifierError,
-
 )
 from ficus.database.data_store import DataStore
 from ficus.schemas.configs import ConfigObject, Leaf
@@ -32,6 +31,7 @@ from ficus.services.utils import (
 )
 
 ## Config CRUD methods
+
 
 def get_config(
     data_store: DataStore,
@@ -97,31 +97,34 @@ def get_config(
         scope_identifiers = {}
     if scope_ids_must_exist is None:
         scope_ids_must_exist = set()
-    required_scope_ids = {k:v for k,v in scope_identifiers.items() if k in scope_ids_must_exist}
+    required_scope_ids = {k: v for k, v in scope_identifiers.items() if k in scope_ids_must_exist}
     cfg_not_found_msg = (
         f"Could not find config: {mode}.{list(VALID_EXTENSIONS)} for the specified "
-        f"namespace ({namespace})"
-        + f" and required scope identifiers ({required_scope_ids})." if required_scope_ids else "."
+        f"namespace ({namespace})" + f" and required scope identifiers ({required_scope_ids})."
+        if required_scope_ids
+        else "."
     )
     try:
-        file_override_paths = get_override_stack(data_store=data_store,
-                                                 namespace=namespace,
-                                                 scope_identifiers=scope_identifiers,
-                                                 mode=mode,
-                                                 scope_ids_must_exist=scope_ids_must_exist,
-                                                 mode_must_exist_in_any_scope=True,
-                                                 mode_must_exist_in_lowest_scope=True,
-                                                 create_missing_namespace=False)
+        file_override_paths = get_override_stack(
+            data_store=data_store,
+            namespace=namespace,
+            scope_identifiers=scope_identifiers,
+            mode=mode,
+            scope_ids_must_exist=scope_ids_must_exist,
+            mode_must_exist_in_any_scope=True,
+            mode_must_exist_in_lowest_scope=True,
+            create_missing_namespace=False,
+        )
     except FileNotFoundError:
         raise ConfigNotFoundError(cfg_not_found_msg)
     if not file_override_paths:
         raise ConfigNotFoundError(cfg_not_found_msg)
     config = ConfigObject(
-        data = {},
-        namespace = namespace,
-        mode = mode,
-        scope_identifiers = scope_identifiers,
-        override_stack = file_override_paths,
+        data={},
+        namespace=namespace,
+        mode=mode,
+        scope_identifiers=scope_identifiers,
+        override_stack=file_override_paths,
     )
     leaves: list[Leaf] = []
     # Iterate backwards so we can return immediately if not merging.
@@ -152,7 +155,7 @@ def _leaf_from_path(data_store: DataStore, filepath: Path, data: dict) -> Leaf:
     )
 
 
-def _save_one_config_override( #TODO: refactor to use file_crud methods
+def _save_one_config_override(  # TODO: refactor to use file_crud methods
     data_store: DataStore,
     namespace: str,
     scope_identifier: dict[ScopeName, str],
@@ -228,11 +231,14 @@ def _save_one_config_override( #TODO: refactor to use file_crud methods
 
     scope, scope_id = _validate_single_scope(scope_identifier)
     paths = _get_all_search_paths(data_store, namespace, scope_identifier)
-    _ensure_paths(data_store=data_store, paths=paths,
-                  create_missing_namespace=create_missing_namespace,
-                  scope_ids_must_exist={scope} if scope else None,
-                  create_missing_scope_id=create_missing_scope_id,
-                  create_missing_scope=create_missing_scope)
+    _ensure_paths(
+        data_store=data_store,
+        paths=paths,
+        create_missing_namespace=create_missing_namespace,
+        scope_ids_must_exist={scope} if scope else None,
+        create_missing_scope_id=create_missing_scope_id,
+        create_missing_scope=create_missing_scope,
+    )
 
     target_folder = paths[-1]
     sibling_files = data_store.list_files(target_folder)
@@ -241,14 +247,18 @@ def _save_one_config_override( #TODO: refactor to use file_crud methods
     paths_to_delete = []
     if mode_in_scope:
         if not overwrite:
-            raise ConfigExistsError(f"Cannot overwrite config with mode '{mode}' in {target_folder}"
-                                    " without overwrite=True")
+            raise ConfigExistsError(
+                f"Cannot overwrite config with mode '{mode}' in {target_folder}"
+                " without overwrite=True"
+            )
 
-        if suffix is None: # use the suffix of the existing file
+        if suffix is None:  # use the suffix of the existing file
             suffix = mode_in_scope[0].suffix
         elif suffix != mode_in_scope[0].suffix:
-            logger.info(f"Changing file extension for config with mode '{mode}' in {target_folder}."
-                           f"Previous format: {mode_in_scope[0].suffix}, new format: {suffix}.")
+            logger.info(
+                f"Changing file extension for config with mode '{mode}' in {target_folder}."
+                f"Previous format: {mode_in_scope[0].suffix}, new format: {suffix}."
+            )
             paths_to_delete.extend([target_folder / f for f in mode_in_scope])
     elif suffix is None:
         suffix = DEFAULT_SUFFIX
@@ -290,7 +300,7 @@ def save_config(
         the config namespace.
     scope_identifiers: dict[ScopeName, str]
         dict of scope identifiers sorted in lowest-override-priority to
-        highest-override-priority. A new identifier can be created only when it is  
+        highest-override-priority. A new identifier can be created only when it is
         last in the scope hierarchy.
     data: dict
         The configuration data to be saved.
@@ -324,19 +334,27 @@ def save_config(
     """
     if suffix is not None and suffix not in VALID_EXTENSIONS:
         raise UnsupportedFileTypeError(f"Cannot save {mode + suffix} to unknown format.")
-    override_stack = get_override_stack(data_store=data_store,
-                                        namespace=namespace,
-                                        scope_identifiers=scope_identifiers,
-                                        mode=mode,
-                                        mode_must_exist_in_any_scope=False,
-                                        mode_must_exist_in_lowest_scope=False,
-                                        create_missing_namespace=create_missing_namespace)
-    
+    override_stack = get_override_stack(
+        data_store=data_store,
+        namespace=namespace,
+        scope_identifiers=scope_identifiers,
+        mode=mode,
+        mode_must_exist_in_any_scope=False,
+        mode_must_exist_in_lowest_scope=False,
+        create_missing_namespace=create_missing_namespace,
+    )
+
     if not override_stack:
         # If there is no override stack, save the config to the default location.
-        _save_one_config_override(data_store=data_store, namespace=namespace, scope_identifier=None,
-                    mode=mode, suffix=suffix, data=data,
-                    create_missing_namespace=create_missing_namespace)
+        _save_one_config_override(
+            data_store=data_store,
+            namespace=namespace,
+            scope_identifier=None,
+            mode=mode,
+            suffix=suffix,
+            data=data,
+            create_missing_namespace=create_missing_namespace,
+        )
         return
 
     # determine which scope identifiers are missing in the existing override stack
@@ -347,30 +365,39 @@ def save_config(
         if scope_identifier:
             existing_scope_identifiers.update(scope_identifier)
     missing_scope_identifiers = requested_scope_identifiers - existing_scope_identifiers
-    
+
     if append_new_fields_to_last_scope and missing_scope_identifiers:
         highest_scope, highest_scope_id = next(reversed(scope_identifiers.items()))
         if len(missing_scope_identifiers) > 1:
-            raise InvalidScopeIdentifierError(f"Missing more than the highest-priority scope identifier: {missing_scope_identifiers}")
+            raise InvalidScopeIdentifierError(
+                "Missing more than the highest-priority scope identifier: "
+                f"{missing_scope_identifiers}"
+            )
         if highest_scope not in missing_scope_identifiers:
-            raise InvalidScopeIdentifierError(f"Can only create the highest-priority scope identifier: {highest_scope}")
+            raise InvalidScopeIdentifierError(
+                f"Can only create the highest-priority scope identifier: {highest_scope}"
+            )
         # create new highest-priority scope identifier if it is missing with blank data
-        _save_one_config_override(data_store=data_store,
-                                  namespace=namespace,
-                                  scope_identifier={highest_scope: highest_scope_id},
-                                  mode=mode,
-                                  suffix=suffix,
-                                  data={},
-                                  create_missing_namespace=create_missing_namespace,
-                                  create_missing_scope_id=True)
+        _save_one_config_override(
+            data_store=data_store,
+            namespace=namespace,
+            scope_identifier={highest_scope: highest_scope_id},
+            mode=mode,
+            suffix=suffix,
+            data={},
+            create_missing_namespace=create_missing_namespace,
+            create_missing_scope_id=True,
+        )
         # recreate the override stack after adding the new highest-priority scope identifier
-        override_stack = get_override_stack(data_store=data_store,
-                                            namespace=namespace,
-                                            scope_identifiers=scope_identifiers,
-                                            mode=mode,
-                                            mode_must_exist_in_any_scope=False,
-                                            mode_must_exist_in_lowest_scope=False,
-                                            create_missing_namespace=create_missing_namespace)
+        override_stack = get_override_stack(
+            data_store=data_store,
+            namespace=namespace,
+            scope_identifiers=scope_identifiers,
+            mode=mode,
+            mode_must_exist_in_any_scope=False,
+            mode_must_exist_in_lowest_scope=False,
+            create_missing_namespace=create_missing_namespace,
+        )
 
     # Convert all suffixes to the desired suffix.
     # (Flat _save_one_config_override will convert the file format.)
@@ -389,8 +416,9 @@ def save_config(
     data_cpy = copy.deepcopy(data)
     for idx, filepath in reversed(list(enumerate(override_stack_new_suffix))):
         filepath_old_suffix = override_stack[idx]
-        old_level_cfg = _validate_and_convert_to_dict(filepath_old_suffix.suffix,
-                                                      data_store.read(filepath_old_suffix))
+        old_level_cfg = _validate_and_convert_to_dict(
+            filepath_old_suffix.suffix, data_store.read(filepath_old_suffix)
+        )
         level_cfg = copy.deepcopy(old_level_cfg)
         _deep_update_existing_destructive(level_cfg, data_cpy)
         # Nothing to save back if nothing actually changed.
@@ -409,23 +437,32 @@ def save_config(
         new_cfg_data[filepath] = level_cfg
     # Do the writes in batch after checking if extra fields exist.
     # Put any new fields at the lowest level scope.
-    if data_cpy: # data_cpy should be empty if all fields were found in the override stack.
+    if data_cpy:  # data_cpy should be empty if all fields were found in the override stack.
         if append_new_fields_to_last_scope:
             if override_stack[-1] in new_cfg_data:
                 new_cfg_data[override_stack[-1]].update(data_cpy)
             else:
                 new_cfg_data[override_stack[-1]] = data_cpy
         else:
-            raise ConfigMutatedError("Config to be saved has additional fields not "
-                                     "previously found in the original config override "
-                                     f"stack, and append_new_fields_to_last_scope is False. "
-                                     f"New fields: {data_cpy}")
+            raise ConfigMutatedError(
+                "Config to be saved has additional fields not "
+                "previously found in the original config override "
+                f"stack, and append_new_fields_to_last_scope is False. "
+                f"New fields: {data_cpy}"
+            )
 
     for filepath, data in new_cfg_data.items():
         ns, scope_id, filename = _get_parts_from_path(data_store=data_store, path=filepath)
         tmp_mode, tmp_suffix = PurePath(filename).stem, PurePath(filename).suffix
-        _save_one_config_override(data_store=data_store, namespace=ns, scope_identifier=scope_id,
-                    mode=tmp_mode, suffix=tmp_suffix, data=data, overwrite=True)
+        _save_one_config_override(
+            data_store=data_store,
+            namespace=ns,
+            scope_identifier=scope_id,
+            mode=tmp_mode,
+            suffix=tmp_suffix,
+            data=data,
+            overwrite=True,
+        )
     return data_cpy
 
 
@@ -470,18 +507,27 @@ def update_config(
             Leftover fields that were not merged into the existing configuration.
     """
 
-    config = get_config(data_store=data_store, namespace=namespace, mode=mode,
-                             scope_identifiers=scope_identifiers)
+    config = get_config(
+        data_store=data_store, namespace=namespace, mode=mode, scope_identifiers=scope_identifiers
+    )
     updated_data = _deep_update(config.data, data)
-    return save_config(data=updated_data, data_store=data_store, namespace=namespace, mode=mode,
-                     scope_identifiers=scope_identifiers, suffix=new_suffix,
-                     overwrite_defaults=overwrite_defaults,
-                     append_new_fields_to_last_scope=append_new_fields_to_last_scope)
+    return save_config(
+        data=updated_data,
+        data_store=data_store,
+        namespace=namespace,
+        mode=mode,
+        scope_identifiers=scope_identifiers,
+        suffix=new_suffix,
+        overwrite_defaults=overwrite_defaults,
+        append_new_fields_to_last_scope=append_new_fields_to_last_scope,
+    )
 
 
-def _delete_one_config_override( # TODO: refactor to use file_crud methods
-    data_store: DataStore, namespace: str, mode: str = DEFAULT_MODE,
-    scope_identifier: dict[ScopeName, str] | None = None
+def _delete_one_config_override(  # TODO: refactor to use file_crud methods
+    data_store: DataStore,
+    namespace: str,
+    mode: str = DEFAULT_MODE,
+    scope_identifier: dict[ScopeName, str] | None = None,
 ) -> str:
     """
     Delete config file based on namespace, scope, and identifier.
@@ -506,8 +552,9 @@ def _delete_one_config_override( # TODO: refactor to use file_crud methods
     """
 
     scope, _ = _validate_single_scope(scope_identifier)
-    paths = _get_all_search_paths(data_store=data_store, namespace=namespace,
-                                  scope_identifiers=scope_identifier)
+    paths = _get_all_search_paths(
+        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifier
+    )
     paths = _ensure_paths(data_store, paths, scope_ids_must_exist={scope})
     lowest_path = paths[-1]
     files = [f for f in data_store.list_files(lowest_path) if PurePath(f).stem == mode]
@@ -547,20 +594,23 @@ def delete_config(
         the config mode. Extension is ignored.
     delete_defaults: bool
         If True, also delete the default config file for the given mode in each scope.
-        If False, only delete the specified mode in the override stack, leaving the default config intact.
+        If False, only delete the specified mode in the override stack, leaving the default config
+        intact.
     """
-    override_stack = get_override_stack(data_store=data_store,
-                                              namespace=namespace,
-                                              scope_identifiers=scope_identifiers,
-                                              mode=mode)
+    override_stack = get_override_stack(
+        data_store=data_store, namespace=namespace, scope_identifiers=scope_identifiers, mode=mode
+    )
     stems_to_delete = {mode} | ({"default"} if delete_defaults else set())
     # Walk up the override stack and delete
     for filepath in reversed(override_stack):
         if filepath.stem in stems_to_delete:
-            ns, scope_id, filename = _get_parts_from_path(data_store=data_store,
-                                                          path=filepath)
-            _delete_one_config_override(data_store=data_store, namespace=ns, scope_identifier=scope_id,
-                          mode=Path(filename).stem)
+            ns, scope_id, filename = _get_parts_from_path(data_store=data_store, path=filepath)
+            _delete_one_config_override(
+                data_store=data_store,
+                namespace=ns,
+                scope_identifier=scope_id,
+                mode=Path(filename).stem,
+            )
 
 
 def get_override_stack(
@@ -592,9 +642,11 @@ def get_override_stack(
             Scopes whose identifier folders are required to exist. A missing
             identifier for one of these scopes raises InvalidScopeIdentifierError.
         mode_must_exist_in_any_scope: bool
-            If True, the mode must exist in at least one scope, otherwise a FileNotFoundError is raised.
+            If True, the mode must exist in at least one scope, otherwise a FileNotFoundError is
+            raised.
         mode_must_exist_in_lowest_scope: bool
-            If True, the mode must exist in the lowest scope, otherwise a FileNotFoundError is raised.
+            If True, the mode must exist in the lowest scope, otherwise a FileNotFoundError is
+            raised.
         create_missing_namespace: bool
             If True, create the namespace folder if it does not exist.
 
@@ -627,18 +679,24 @@ def get_override_stack(
     valid_filestems = {DEFAULT_MODE, mode}
     paths = _get_all_search_paths(data_store, namespace, scope_identifiers)
     # Make sure that paths exist in the data store
-    paths = _ensure_paths(data_store=data_store, paths=paths,
-                  create_missing_namespace=create_missing_namespace,
-                  scope_ids_must_exist=scope_ids_must_exist)
+    paths = _ensure_paths(
+        data_store=data_store,
+        paths=paths,
+        create_missing_namespace=create_missing_namespace,
+        scope_ids_must_exist=scope_ids_must_exist,
+    )
     # Get defaults, followed by config name in each namespace.
     for folder_path in paths:
         # Sort alphabetized with defaults first.
-        for found_file in sorted(data_store.list_files(folder_path),
-                           key=lambda x: "" if Path(x).stem == DEFAULT_MODE else x.lower()):
+        for found_file in sorted(
+            data_store.list_files(folder_path),
+            key=lambda x: "" if Path(x).stem == DEFAULT_MODE else x.lower(),
+        ):
             fp = Path(found_file)
             # Append default if it exists.
-            if fp.stem in valid_filestems and ((not fp.suffix)
-                                               or fp.suffix.lower() in VALID_EXTENSIONS):
+            if fp.stem in valid_filestems and (
+                (not fp.suffix) or fp.suffix.lower() in VALID_EXTENSIONS
+            ):
                 override_stack.append(folder_path / found_file)
     if mode_must_exist_in_any_scope:
         found_filenames = [f.stem for f in override_stack]
@@ -655,7 +713,7 @@ def get_all_modes(
     namespace: str,
     scope_identifiers: dict[ScopeName, str] | None = None,
     scope_ids_must_exist: set[ScopeName] | None = None,
-    lowest_scope_only: bool = True
+    lowest_scope_only: bool = True,
 ) -> set[str]:
     """Get all modes for the given namespace and scope identifiers.
 
@@ -691,16 +749,19 @@ def get_all_modes(
     found_modes = set()
     paths = _get_all_search_paths(data_store, namespace, scope_identifiers)
     # Make sure that paths exist in the data store
-    paths = _ensure_paths(data_store=data_store, paths=paths,
-                          create_missing_namespace=False,
-                          scope_ids_must_exist=scope_ids_must_exist)
+    paths = _ensure_paths(
+        data_store=data_store,
+        paths=paths,
+        create_missing_namespace=False,
+        scope_ids_must_exist=scope_ids_must_exist,
+    )
     # Get defaults, followed by config name in each namespace.
     for folder_path in reversed(paths):
         # Sort alphabetized with defaults first.
         for found_file in data_store.list_files(folder_path):
             fp = Path(found_file)
             # Append valid mode.
-            if ((not fp.suffix) or fp.suffix.lower() in VALID_EXTENSIONS):
+            if (not fp.suffix) or fp.suffix.lower() in VALID_EXTENSIONS:
                 found_modes.add(fp.stem)
         if lowest_scope_only:
             break

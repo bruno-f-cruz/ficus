@@ -65,7 +65,9 @@ class PreviewStore(DataStore):
         path = self._sanitize(path)
         list_source = getattr(self.source, "list_directories", None)
         existing = set(list_source(path)) if list_source and self.source.exists(path) else set()
-        existing.update(directory.name for directory in self.directories if directory.parent == path)
+        existing.update(
+            directory.name for directory in self.directories if directory.parent == path
+        )
         return sorted(existing)
 
 
@@ -94,9 +96,13 @@ def dry_run_save_config(data_store: DataStore, **save_options) -> list[dict]:
         previous = data_store.read(path) if data_store.exists(path) else None
         if previous == proposed:
             continue
-        changes.append({
-            "path": str(path),
-            "before": _validate_and_convert_to_dict(path.suffix, previous) if previous else None,
-            "after": _validate_and_convert_to_dict(path.suffix, proposed) if proposed else None,
-        })
+        changes.append(
+            {
+                "path": str(path),
+                "before": _validate_and_convert_to_dict(path.suffix, previous)
+                if previous
+                else None,
+                "after": _validate_and_convert_to_dict(path.suffix, proposed) if proposed else None,
+            }
+        )
     return changes

@@ -13,7 +13,9 @@ import requests
 logger = getLogger(__name__)
 
 
-def get_cache_dir(appname: str, appauthor: Optional[str] = None, version: Optional[str] = None) -> Path:
+def get_cache_dir(
+    appname: str, appauthor: Optional[str] = None, version: Optional[str] = None
+) -> Path:
     """Small method to construct a good cache directory for an application.
     Use platformdirs for more customization."""
     app_dir = platformdirs.site_data_dir(
@@ -27,7 +29,7 @@ def get_cache_dir(appname: str, appauthor: Optional[str] = None, version: Option
 
 
 class FicusClient:
-    """Client for an application to fetch/post configs from ficus, with local caching and validation.
+    """Client for an application to fetch/post configs from ficus, with caching and validation.
 
     Examples
     --------
@@ -188,7 +190,10 @@ class FicusClient:
         scopes: dict[str, str] | None = None,
         model: type[T] | None = None,
     ) -> T | dict[str, Any]:
-        """Get (and cache) config data and merged scope overrides, falling back to cached data if errors."""
+        """Get (and cache) config data and merged scope overrides.
+
+        Falls back to the cached data on errors.
+        """
 
         try:
             data = self.get_config(namespace, mode, scopes)

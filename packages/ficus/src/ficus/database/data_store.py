@@ -3,12 +3,11 @@ from pathlib import Path
 
 from ficus.core.exceptions import InvalidScopeError
 
-class DataStore(ABC):
-    """Base Class for interacting with generic storage: Folders, Database, etc.
-    """
 
-    def __init__(self, rootdir: Path | str, scopes: list[str],
-                 create_missing_scopes: bool = True):
+class DataStore(ABC):
+    """Base Class for interacting with generic storage: Folders, Database, etc."""
+
+    def __init__(self, rootdir: Path | str, scopes: list[str], create_missing_scopes: bool = True):
         self.rootdir: Path = Path(rootdir)
         self.scopes: list[str] = list(scopes)  # precedence, lowest first
         self.validate_scopes(scopes, create_missing=create_missing_scopes)
@@ -23,12 +22,14 @@ class DataStore(ABC):
         """
         path = Path(path)
         # Absolute path cases
-        if path.is_relative_to(self.rootdir): # path is absolute.
+        if path.is_relative_to(self.rootdir):  # path is absolute.
             return path
         if path.is_absolute():
-            raise ValueError(f"input paths specified as absolute paths must be "
-                             f"relative to rootdir: {self.rootdir}. Input path: "
-                             f"{path.absolute()}")
+            raise ValueError(
+                f"input paths specified as absolute paths must be "
+                f"relative to rootdir: {self.rootdir}. Input path: "
+                f"{path.absolute()}"
+            )
         # Relative path cases.
         return self.rootdir / path
 
@@ -36,7 +37,7 @@ class DataStore(ABC):
         """Release the store's resources (e.g. a connection). Nothing to release by default."""
 
     def validate_scopes(self, scopes: set[str], create_missing: bool = True):
-        """ Ensures scopes exist in the store."""
+        """Ensures scopes exist in the store."""
         missing_scopes = set()
         for scope in scopes:
             scope_path = self.rootdir / Path(scope)
@@ -45,8 +46,9 @@ class DataStore(ABC):
                     self.create(scope_path, data=None)
                 missing_scopes.add(scope)
         if missing_scopes and not create_missing:
-                raise InvalidScopeError(f"The following scopes are missing from the "
-                                   f"data store: {missing_scopes}")
+            raise InvalidScopeError(
+                f"The following scopes are missing from the data store: {missing_scopes}"
+            )
 
     # crud functions
     @abstractmethod

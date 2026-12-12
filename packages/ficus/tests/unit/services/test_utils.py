@@ -16,7 +16,7 @@ from ficus.services.utils import (
     _validate_and_convert_to_dict,
     _get_parts_from_path,
 )
-from ficus.utils.dict_merge import _deep_update, _deep_update_existing_destructive
+from ficus.utils.dict_merge import _deep_update
 from pathlib import Path, PurePath
 
 
@@ -25,6 +25,7 @@ from pathlib import Path, PurePath
 #   ensure_paths()
 #
 ################################################################################
+
 
 def test_ensure_paths_existing_namespace_and_scope_ids(data_store):
     """Existing namespace and scope identifiers are left intact."""
@@ -36,22 +37,28 @@ def test_ensure_paths_existing_namespace_and_scope_ids(data_store):
     assert data_store.exists(data_store.rootdir / "subject_id/614173/software_a")
 
 
-@pytest.mark.parametrize("namespace, scope_identifiers, kwargs, created_path", [
-    ("new_namespace", None,
-     {"create_missing_namespace": True},
-     "defaults/new_namespace"),
-    ("software_a", {"hostname": "new_host"},
-     {"create_missing_scope_id": True},
-     "hostname/new_host/software_a"),
-    ("software_a", {"rig_id": "rig1"},
-     {"create_missing_scope": True, "create_missing_scope_id": True},
-     "rig_id/rig1/software_a"),
-    (None, {"hostname": "new_host"},
-     {"create_missing_scope_id": True},
-     "hostname/new_host"),
-])
-def test_ensure_paths_creates_missing(data_store, namespace, scope_identifiers,
-                                      kwargs, created_path):
+@pytest.mark.parametrize(
+    "namespace, scope_identifiers, kwargs, created_path",
+    [
+        ("new_namespace", None, {"create_missing_namespace": True}, "defaults/new_namespace"),
+        (
+            "software_a",
+            {"hostname": "new_host"},
+            {"create_missing_scope_id": True},
+            "hostname/new_host/software_a",
+        ),
+        (
+            "software_a",
+            {"rig_id": "rig1"},
+            {"create_missing_scope": True, "create_missing_scope_id": True},
+            "rig_id/rig1/software_a",
+        ),
+        (None, {"hostname": "new_host"}, {"create_missing_scope_id": True}, "hostname/new_host"),
+    ],
+)
+def test_ensure_paths_creates_missing(
+    data_store, namespace, scope_identifiers, kwargs, created_path
+):
     """Missing namespaces, scopes and scope identifiers are created when the
     corresponding create flags are enabled."""
     path = data_store.rootdir / created_path
@@ -61,13 +68,17 @@ def test_ensure_paths_creates_missing(data_store, namespace, scope_identifiers,
     assert data_store.exists(path)
 
 
-@pytest.mark.parametrize("namespace, scope_identifiers, exception", [
-    ("does_not_exist", None, InvalidNamespaceError),
-    ("software_a", {"hostname": "new_host"}, InvalidScopeIdentifierError),
-    ("software_a", {"rig_id": "rig1"}, InvalidScopeError),
-])
-def test_ensure_paths_raises_when_creation_disabled(data_store, namespace,
-                                                    scope_identifiers, exception):
+@pytest.mark.parametrize(
+    "namespace, scope_identifiers, exception",
+    [
+        ("does_not_exist", None, InvalidNamespaceError),
+        ("software_a", {"hostname": "new_host"}, InvalidScopeIdentifierError),
+        ("software_a", {"rig_id": "rig1"}, InvalidScopeError),
+    ],
+)
+def test_ensure_paths_raises_when_creation_disabled(
+    data_store, namespace, scope_identifiers, exception
+):
     """Missing structure raises by default since the create flags are disabled."""
     paths = _get_all_search_paths(data_store, namespace, scope_identifiers)
     scopes = set(scope_identifiers.keys()) if scope_identifiers else set()
@@ -80,11 +91,13 @@ def test_ensure_paths_all_none_is_noop(data_store):
     paths = _get_all_search_paths(data_store, None, None)
     _ensure_paths(data_store, paths=paths)
 
+
 ################################################################################
 #
 #   _get_all_search_paths()
 #
 ################################################################################
+
 
 def test_get_all_search_paths_defaults_only(data_store):
     """With no scope identifiers only the defaults namespace path is returned."""
@@ -106,8 +119,9 @@ def test_get_all_search_paths_preserves_scope_priority_order(data_store):
 
 def test_get_all_search_paths_none_scope_identifiers(data_store):
     """Passing None for scope_identifiers behaves like an empty mapping."""
-    assert _get_all_search_paths(data_store, "software_a", None) == \
-        _get_all_search_paths(data_store, "software_a", {})
+    assert _get_all_search_paths(data_store, "software_a", None) == _get_all_search_paths(
+        data_store, "software_a", {}
+    )
 
 
 def test_get_all_search_paths_none_namespace(data_store):
@@ -330,21 +344,24 @@ def test_find_first_invalid_subpath_invalid_file(data_store):
 def test_find_first_invalid_subpath_invalid_subpath(data_store):
     """Test _find_first_invalid_subpath with invalid subpath (near end)"""
     path = data_store.rootdir / Path("defaults/software_a_BAD/CONFIG_BAD.yml")
-    assert _find_first_invalid_subpath(data_store=data_store, path=path) == \
-        data_store.rootdir / Path("defaults/software_a_BAD")
+    assert _find_first_invalid_subpath(
+        data_store=data_store, path=path
+    ) == data_store.rootdir / Path("defaults/software_a_BAD")
 
 
 def test_find_first_invalid_subpath_invalid_subpath_early(data_store):
     """Test _find_first_invalid_subpath with invalid subpath (near beginning)"""
     path = data_store.rootdir / Path("scratchbad/defaults/software_a_BAD/CONFIG_BAD.yml")
-    assert _find_first_invalid_subpath(data_store=data_store, path=path) == \
-        data_store.rootdir / Path("scratchbad")
+    assert _find_first_invalid_subpath(
+        data_store=data_store, path=path
+    ) == data_store.rootdir / Path("scratchbad")
 
 
 def test_find_first_invalid_subpath_invalid_root(data_store):
     """Test _find_first_invalid_subpath with wrong root"""
-    path = Path("/scratchbad/defaults/software_a_BAD/CONFIG_BAD.yml") # different root
+    path = Path("/scratchbad/defaults/software_a_BAD/CONFIG_BAD.yml")  # different root
     assert _find_first_invalid_subpath(data_store=data_store, path=path) == Path("/")
+
 
 ################################################################################
 #
@@ -352,11 +369,22 @@ def test_find_first_invalid_subpath_invalid_root(data_store):
 #
 ################################################################################
 
-@pytest.mark.parametrize("path, expected_namespace, expected_scope_identifiers, expected_filename", [
-    (Path("defaults/software_a/config.yml"), "software_a", {}, "config.yml"),
-    (Path("hostname/w11dt000001/software_a/config.yml"), "software_a", {"hostname": "w11dt000001"}, "config.yml"),
-])
-def test_get_parts_from_path(data_store, path, expected_namespace, expected_scope_identifiers, expected_filename):
+
+@pytest.mark.parametrize(
+    "path, expected_namespace, expected_scope_identifiers, expected_filename",
+    [
+        (Path("defaults/software_a/config.yml"), "software_a", {}, "config.yml"),
+        (
+            Path("hostname/w11dt000001/software_a/config.yml"),
+            "software_a",
+            {"hostname": "w11dt000001"},
+            "config.yml",
+        ),
+    ],
+)
+def test_get_parts_from_path(
+    data_store, path, expected_namespace, expected_scope_identifiers, expected_filename
+):
     namespace, scope_identifier, filename = _get_parts_from_path(data_store=data_store, path=path)
     assert namespace == expected_namespace
     assert scope_identifier == expected_scope_identifiers

@@ -30,8 +30,9 @@ ScopeName = str
 def _get_all_search_paths(
     data_store: DataStore,
     namespace: str | None = None,
-    scope_identifiers: dict[ScopeName, str] | None = None) -> list[Path]:
-    """Get all folder paths for the specified namespace and scope idenfitiers.
+    scope_identifiers: dict[ScopeName, str] | None = None,
+) -> list[Path]:
+    """Get all folder paths for the specified namespace and scope identifiers.
 
     Return path order is in merge priority order (highest to lowest) starting
     with defaults and followed by scopes in scope priority order.
@@ -47,12 +48,14 @@ def _get_all_search_paths(
     namespace: str | None
         The namespace for which to get search paths. If None, only scope paths are returned.
     scope_identifiers: dict[ScopeName, str] | None
-        A dictionary of scope names to their identifiers to include in the search paths. If None, only the default scope is considered.
+        A dictionary of scope names to their identifiers to include in the search paths. If None,
+        only the default scope is considered.
 
     Returns
     -------
     list[Path]
-        A list of folder paths for the specified namespace and scope identifiers, in merge priority order (highest to lowest).
+        A list of folder paths for the specified namespace and scope identifiers, in merge priority
+        order (highest to lowest).
     """
     if scope_identifiers is None:
         scope_identifiers = {}
@@ -85,7 +88,8 @@ def _ensure_paths(
     create_missing_namespace: bool
         If True, create the namespace folder if it does not exist. Default is False.
     scope_ids_must_exist: set[ScopeName] | None
-        Scopes whose identifier folders are required to exist. A missing identifier for one of these scopes raises InvalidScopeIdentifierError. Default is None.
+        Scopes whose identifier folders are required to exist. A missing identifier for one of these
+        scopes raises InvalidScopeIdentifierError. Default is None.
     create_missing_scope_id: bool
         If True, create missing scope identifier folders. Default is False.
     create_missing_scope: bool
@@ -94,7 +98,8 @@ def _ensure_paths(
     Returns
     -------
     ensured_paths: list[Path]
-        The subset of the input `paths` that now exist in the data store after ensuring the necessary structure.
+        The subset of the input `paths` that now exist in the data store after ensuring the
+        necessary structure.
 
     Raises
     ------
@@ -108,7 +113,7 @@ def _ensure_paths(
     ensured_paths = copy.deepcopy(paths)
     for path in paths:
         namespace, scope_identifier, filename = _get_parts_from_path(data_store, path)
-        if not scope_identifier: # in the default scope
+        if not scope_identifier:  # in the default scope
             if namespace and not data_store.exists(path):
                 if create_missing_namespace:
                     data_store.create(path=path, data=None)
@@ -119,8 +124,7 @@ def _ensure_paths(
         else:
             scope, identifier = _validate_single_scope(scope_identifier)
             # Validate that scope exists in the datastore
-            data_store.validate_scopes(scopes={scope},
-                                        create_missing=create_missing_scope)
+            data_store.validate_scopes(scopes={scope}, create_missing=create_missing_scope)
 
             if not data_store.exists(path):
                 if create_missing_scope_id:
@@ -137,7 +141,8 @@ def _ensure_paths(
     return ensured_paths
 
 
-def _get_parts_from_path(data_store: DataStore, path: Path
+def _get_parts_from_path(
+    data_store: DataStore, path: Path
 ) -> tuple[str, dict[ScopeName, str], str | None]:
     """Given a path, parse it for namespace, scope identifier, filename"""
     namespace = ""
@@ -152,14 +157,14 @@ def _get_parts_from_path(data_store: DataStore, path: Path
         scope_identifier[path_parts[0]] = path_parts[1]
         namespace = path_parts[2]
         path_parts = path_parts[3:]
-    if len(path_parts): # path_parts has been modified to remove everything except filename
+    if len(path_parts):  # path_parts has been modified to remove everything except filename
         filename = path_parts[0]
     return namespace, scope_identifier, filename
 
 
 def _validate_single_scope(
     scope_identifiers: dict[ScopeName, str] | None = None,
-)-> tuple[ScopeName | None, str | None]:
+) -> tuple[ScopeName | None, str | None]:
     """Ensure that the scope_identifiers dict contains at most one item"""
     scope, identifier = None, None
     if scope_identifiers and len(scope_identifiers) > 1:
@@ -168,18 +173,21 @@ def _validate_single_scope(
             "Only one is allowed."
         )
     if scope_identifiers:
-        (scope, identifier), = scope_identifiers.items()
+        ((scope, identifier),) = scope_identifiers.items()
     return scope, identifier
 
 
 def _file_path_from_parts(
-    data_store: DataStore, 
-    namespace: str, 
+    data_store: DataStore,
+    namespace: str,
     mode: str = DEFAULT_MODE,
     scope: str | None = None,
     scope_identifier: str | None = None,
-    ) -> Path:
-    """Given a namespace, mode, scope, and identifier, return the full path to the file in the data store."""
+) -> Path:
+    """Return the full path to a file in the data store.
+
+    The file is given by its namespace, mode, scope and identifier.
+    """
     scope_identifiers = {scope: scope_identifier} if scope is not None else None
     paths = _get_all_search_paths(data_store, namespace, scope_identifiers)
     folder = paths[-1]
@@ -196,6 +204,7 @@ def _file_path_from_parts(
 #   Utility
 #
 ################################################################################
+
 
 def _find_first_invalid_subpath(
     data_store: DataStore,

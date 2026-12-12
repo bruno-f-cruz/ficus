@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     ``GET /v1/settings`` returns these, so a secret added here must be a ``SecretStr``
     (it is shown as ``**********``).
     """
+
     # Scope precedence, lowest first: configs merge defaults, then these in this order.
     scopes: list[str] = ["hostname", "subject_id"]
     store: Literal["zookeeper", "file_system"] = "zookeeper"

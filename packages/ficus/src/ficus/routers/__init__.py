@@ -28,9 +28,10 @@ def get_scope_identifiers(
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
 
+
 @router.get("/settings")
 def get_settings(request: Request) -> FicusSettings:
-        return request.app.state.settings
+    return request.app.state.settings
 
 
 router.include_router(configs_router)

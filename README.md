@@ -8,14 +8,14 @@ It features:
   * deep merge, deep save, deep delete capabilities with the option of overriding/not-overriding defaults.
   * highly flexible override setup enabling computer-specific or input-specific config overrides.
 * Store, update, and maintain multiple configs for many kinds of software in one place.
-* Configureable data store
+* Configurable data store
 * Various usage patterns depending on scale
   * Pull down configs from a centralized location with a REST API and client ([`ficus-client`](packages/ficus-client), on PyPI) to handle concurrent connections
   * OR import ficus as a library and use its utility functions to manage config data distributed throughout multiple files.
 
 Use cases might include:
 * Maintain large configs for the same software across many rigs running that software with subtle difference between each rig.
-* Manage an experimental setup on one rig with many different hardware configurations that would affect what get's launched on startup.
+* Manage an experimental setup on one rig with many different hardware configurations that would affect what gets launched on startup.
 
 ## Conventions
 First things first, what should we be storing in a config file?
@@ -129,21 +129,20 @@ The result is that, for the same software running on many computers, files at th
 ### Example 1: Default Config
 Here's an example request.
 ```python
-get_config(data_store=data_store,
-           namespace="open_ephys")
+get_config(data_store=data_store, namespace="open_ephys")
 ```
 The above request pulls down the default config for the `open_ephys` software.
 To construct this config, the following merges are applied.
-* Within `defaults/open_ephys`, we start with `default.yml` and thats it!
+* Within `defaults/open_ephys`, we start with `default.yml` and that's it!
 
 ### Example 2: Rig-Specific Config
 Suppose the `open_ephys` software uses USB devices that have different COM Ports per computer, so we store them in a hostname-specific override.
 
 Here's the example request.
 ```python
-get_config(data_store=data_store,
-           namespace="open_ephys",
-           scope_identifiers={"hostname": "w10dtgawk"})
+get_config(
+    data_store=data_store, namespace="open_ephys", scope_identifiers={"hostname": "w10dtgawk"}
+)
 ```
 The above request pulls down the default config for the `open_ephys` software for the hostname: `w10dtgawk`.
 To construct this config, the following merges are applied.
@@ -155,10 +154,12 @@ Suppose scientist Galen wants to use the `open_ephys` software with custom prese
 
 Here's an example request.
 ```python
-get_config(data_store=data_store,
-           namespace="open_ephys",
-           scope_identifiers={"hostname": "w10dtgawk"},
-           mode="galen")
+get_config(
+    data_store=data_store,
+    namespace="open_ephys",
+    scope_identifiers={"hostname": "w10dtgawk"},
+    mode="galen",
+)
 ```
 The above request pulls down a config for the `open_ephys` software on a computer with hostname: `w10dtgawk`. It also pulls overrides relevant to the `galen` mode.
 To construct this config, the following merges are applied.
@@ -174,9 +175,11 @@ This offset can be recorded once, and it persists throughout the lifetime of tha
 
 Here's an example request.
 ```python
-get_config(data_store=data_store,
-           namespace="vr_frg",
-           scope_identifiers={"hostname": "w10dtburno", "subject_id": "614173"})
+get_config(
+    data_store=data_store,
+    namespace="vr_frg",
+    scope_identifiers={"hostname": "w10dtburno", "subject_id": "614173"},
+)
 ```
 The above request pulls down a config (named default) for the `vr_frg` software on a computer with hostname: `w10dtburno` for mouse subject: 614173.
 To construct this config, the following merges are applied.
@@ -211,11 +214,11 @@ Now here's an added nuance.
 Suppose these different modes can all run concurrently!
 
 There's no built-in api function to do this, but you can manually pull down multiple configs and merge them locally.
-Provided that each config can run standalone, and each config communicates with separate hardware, or can safely override shared fields, theres nothing preventing you from pulling down 3 configs and merging them.
+Provided that each config can run standalone, and each config communicates with separate hardware, or can safely override shared fields, there's nothing preventing you from pulling down 3 configs and merging them.
 
 
 ## Saving and Unmerging a Config
-It's possible to write back a config with updated values and have those values repropagate up the override hierachy.
+It's possible to write back a config with updated values and have those values repropagate up the override hierarchy.
 To do so, use `save_config_deep`.
 Doing so will walk up the override hierarchy and replace updated fields values with the values to save in the locations where the override took place.
 
@@ -245,9 +248,7 @@ rig = AindVrForagingRig(**rig_config.data)
 rig.manipulator.subject_offset = calculate_subject_offset(data_dir, rig)
 
 # Dump only the keys that should become a subject override.
-subject_stage_override = rig.model_dump(
-    include={"manipulator": {"subject_offset": True}}
-)
+subject_stage_override = rig.model_dump(include={"manipulator": {"subject_offset": True}})
 
 save_config(
     data_store=data_store,

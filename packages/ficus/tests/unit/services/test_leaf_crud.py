@@ -1,7 +1,14 @@
 import pytest
 
 from ficus.core.exceptions import ConfigSerializeError
-from ficus.services.leafs import create_leaf, create_leaf_from_data, delete_leaf, read_leaf, read_leaf_data, update_leaf_data
+from ficus.services.leafs import (
+    create_leaf,
+    create_leaf_from_data,
+    delete_leaf,
+    read_leaf,
+    read_leaf_data,
+    update_leaf_data,
+)
 from ficus.services.utils import _file_path_from_parts
 
 
@@ -52,11 +59,14 @@ def test_read_leaf_nonexistent_namespace_raises_error(data_store):
 ################################################################################
 
 
-@pytest.mark.parametrize('namespace, mode, scope, scope_identifier, suffix', [
-    ("software_a", "new_mode", None, None, ".yml"),
-    ("software_a", "new_mode", "hostname", "w11new", ".yml"),
-    ("new_namespace", "default", None, None, ".yml"),
-])
+@pytest.mark.parametrize(
+    "namespace, mode, scope, scope_identifier, suffix",
+    [
+        ("software_a", "new_mode", None, None, ".yml"),
+        ("software_a", "new_mode", "hostname", "w11new", ".yml"),
+        ("new_namespace", "default", None, None, ".yml"),
+    ],
+)
 def test_create_leaf_uses_right_path(data_store, namespace, mode, scope, scope_identifier, suffix):
     with pytest.raises(FileNotFoundError):
         _file_path_from_parts(
@@ -434,4 +444,3 @@ def test_update_config_invalid_data_json_return_config_serialize_error(data_stor
             scope="hostname",
             scope_identifier="w11dt000001",
         )
-

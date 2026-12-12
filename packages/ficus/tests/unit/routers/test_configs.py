@@ -19,6 +19,7 @@ BASE = "/v1/configs"
 # GET /v1/scopes
 # ---------------------------------------------------------------------------
 
+
 def test_get_scopes_returns_precedence(client):
     response = client.get("/v1/scopes")
     assert response.status_code == 200
@@ -28,6 +29,7 @@ def test_get_scopes_returns_precedence(client):
 # ---------------------------------------------------------------------------
 # GET /{namespace}  →  merged ConfigDataResponse
 # ---------------------------------------------------------------------------
+
 
 def test_get_config_default_scope_returns_merged_data(client):
     response = client.get(f"{BASE}/software_a")
@@ -53,7 +55,11 @@ def test_get_config_with_leaves_returns_each_leaf_in_merge_order(client):
         "mode": "default",
         "suffix": ".yml",
     }
-    assert (rig["scope"], rig["scope_identifier"], rig["mode"]) == ("hostname", "w11dt000001", "default")
+    assert (rig["scope"], rig["scope_identifier"], rig["mode"]) == (
+        "hostname",
+        "w11dt000001",
+        "default",
+    )
     assert defaults["data"]["default-default-value"] == "the one ring"
     assert rig["data"]["computer-default-value"] == "to rule them all"
     assert "computer-default-value" in config["data"]
@@ -115,6 +121,7 @@ def test_get_config_with_multiple_scope_identifiers(client):
 
 def test_get_config_merges_in_scope_precedence_not_request_order(client):
     """The settings' scope order decides the merge, whatever order the request lists scopes in."""
+
     def stack(params):
         response = client.get(f"{BASE}/software_a", params=params)
         assert response.status_code == 200
@@ -134,16 +141,15 @@ def test_get_config_not_found_returns_404(client):
 def test_get_all_modes(client):
     response = client.get(
         f"{BASE}/software_a/modes",
-        params={
-            "lowest_scope_only": False,
-            "scope_identifiers": "hostname:w10dtburno"},
+        params={"lowest_scope_only": False, "scope_identifiers": "hostname:w10dtburno"},
     )
-    assert response.json() == ['config', DEFAULT_MODE]
+    assert response.json() == ["config", DEFAULT_MODE]
 
 
 # ---------------------------------------------------------------------------
 # POST /{namespace}
 # ---------------------------------------------------------------------------
+
 
 def test_post_config_creates_file(client):
     response = client.post(
@@ -169,6 +175,7 @@ def test_post_config_with_scope_identifier(client):
 # PATCH /{namespace}
 # ---------------------------------------------------------------------------
 
+
 def test_patch_config_updates_file(client):
     # append_new_fields_to_last_scope=True required because "new-key" does not
     # exist in any level of the current override stack.
@@ -184,6 +191,7 @@ def test_patch_config_updates_file(client):
 # ---------------------------------------------------------------------------
 # DELETE /{namespace}
 # ---------------------------------------------------------------------------
+
 
 def test_delete_config(client):
     response = client.delete(f"{BASE}/software_a")

@@ -59,9 +59,7 @@ def test_dry_run_patch_reports_changes_without_writing(client):
 def test_dry_run_can_preview_new_namespace_without_creating_it(client):
     store = client.app.state.data_store
     path = store.rootdir / "defaults" / "new_app"
-    response = client.post(
-        "/v1/configs/new_app", params={"dry_run": "true"}, json={"new": "value"}
-    )
+    response = client.post("/v1/configs/new_app", params={"dry_run": "true"}, json={"new": "value"})
     assert response.status_code == 200
     assert response.json()["changes"][0]["before"] is None
     assert response.json()["changes"][0]["after"] == {"new": "value"}

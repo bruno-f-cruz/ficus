@@ -3,6 +3,7 @@
 Run with:
     pytest -m integration
 """
+
 import requests
 import pytest
 
@@ -12,7 +13,7 @@ pytestmark = pytest.mark.integration
 
 
 # ---------------------------------------------------------------------------
-# /v1/scopes 
+# /v1/scopes
 # ---------------------------------------------------------------------------
 
 
@@ -66,10 +67,10 @@ def test_get_config_not_found_raises(integration_client: FicusClient):
         integration_client.get_config("nonexistent_namespace")
 
 
-
 # ---------------------------------------------------------------------------
 # POST /v1/configs/{namespace}: create_if_missing reaches Ficus
 # ---------------------------------------------------------------------------
+
 
 def test_post_config_file_refuses_a_new_namespace_by_default(integration_client: FicusClient):
     with pytest.raises(requests.HTTPError):

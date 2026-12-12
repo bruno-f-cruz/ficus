@@ -24,65 +24,75 @@ def test_delete_one_config_override_no_identifier_names_return_path(data_store):
     mode = "config"
     path = data_store.rootdir / Path(f"defaults/{namespace}/{mode}.yml")
 
-    result_path = _delete_one_config_override(data_store=data_store, namespace=namespace,
-                                mode=mode, scope_identifier=scope_identifier)
+    result_path = _delete_one_config_override(
+        data_store=data_store, namespace=namespace, mode=mode, scope_identifier=scope_identifier
+    )
     assert result_path == str(path)
     assert not data_store.exists(path)
-
 
 
 def test_delete_one_config_override_with_identifier_names_return_path(data_store):
     namespace = "software_a"
     scope_identifier = {"hostname": "w11dt000001"}
     mode = "config"
-    path = data_store.rootdir / Path(f"hostname/{scope_identifier['hostname']}/{namespace}/{mode}.yml")
+    path = data_store.rootdir / Path(
+        f"hostname/{scope_identifier['hostname']}/{namespace}/{mode}.yml"
+    )
 
-    result_path = _delete_one_config_override(data_store=data_store, namespace=namespace,
-                                mode=mode, scope_identifier=scope_identifier)
+    result_path = _delete_one_config_override(
+        data_store=data_store, namespace=namespace, mode=mode, scope_identifier=scope_identifier
+    )
     assert result_path == str(path)
     assert not data_store.exists(path)
 
 
-def test_delete_one_config_override_multi_identifiers_return_multiple_scope_identifiers_error(data_store):
+def test_delete_one_config_override_multi_identifiers_return_multiple_scope_identifiers_error(
+    data_store,
+):
     namespace = "software_a"
     scope_identifier = {"hostname": "w11dt000001", "subject_id": "614173"}
     mode = "config"
 
     with pytest.raises(MultipleScopeIdentifiersError):
-        _delete_one_config_override(data_store=data_store, namespace=namespace, mode=mode,
-                      scope_identifier=scope_identifier)
+        _delete_one_config_override(
+            data_store=data_store, namespace=namespace, mode=mode, scope_identifier=scope_identifier
+        )
 
 
-def test_delete_one_config_override_invalid_identifier_names_return_invalid_scope_identifier_error(data_store):
+def test_delete_one_config_override_invalid_identifier_names_return_invalid_scope_identifier_error(
+    data_store,
+):
     namespace = "software_a"
     scope_identifier = {"fakefake": "value"}
     mode = "config"
 
     with pytest.raises(InvalidScopeError):
-        _delete_one_config_override(data_store=data_store, namespace=namespace, mode=mode,
-                      scope_identifier=scope_identifier)
+        _delete_one_config_override(
+            data_store=data_store, namespace=namespace, mode=mode, scope_identifier=scope_identifier
+        )
 
 
 @pytest.mark.parametrize(
     "namespace, scope_identifier, mode, error_type",
     [
+        pytest.param("new_namespace", {}, "config", InvalidNamespaceError, id="missing-namespace"),
+        pytest.param("software_a", {}, "config_new", ConfigNotFoundError, id="missing-file"),
         pytest.param(
-            "new_namespace", {}, "config", InvalidNamespaceError, id="missing-namespace"
-            ),
-        pytest.param(
-            "software_a", {}, "config_new", ConfigNotFoundError, id="missing-file"
-            ),
-        pytest.param(
-            "software_a", {"hostname": "w11new"}, "config", InvalidScopeIdentifierError, id="missing-scope-id"
-            ),
+            "software_a",
+            {"hostname": "w11new"},
+            "config",
+            InvalidScopeIdentifierError,
+            id="missing-scope-id",
+        ),
     ],
 )
 def test_delete_one_config_override_missing_config_return_config_not_found_error(
     data_store, namespace, scope_identifier, mode, error_type
 ):
     with pytest.raises(error_type):
-        _delete_one_config_override(data_store=data_store, namespace=namespace, mode=mode,
-            scope_identifier=scope_identifier)
+        _delete_one_config_override(
+            data_store=data_store, namespace=namespace, mode=mode, scope_identifier=scope_identifier
+        )
 
 
 def test_delete_one_config_override_path_is_directory_return_error(data_store):
@@ -97,8 +107,9 @@ def test_delete_one_config_override_path_is_directory_return_error(data_store):
     mode = "additional_node"  # this is a directory, not a file
 
     with pytest.raises(ConfigNotFoundError):
-        _delete_one_config_override(data_store=data_store, namespace=namespace, mode=mode,
-                      scope_identifier=scope_identifier)
+        _delete_one_config_override(
+            data_store=data_store, namespace=namespace, mode=mode, scope_identifier=scope_identifier
+        )
 
 
 ################################################################################
@@ -131,8 +142,12 @@ def test_delete_config_removes_mode_across_all_scopes(data_store):
     config_paths = _software_a_config_paths(data_store)
     default_paths = _software_a_default_paths(data_store)
 
-    delete_config(data_store=data_store, namespace=namespace,
-                       scope_identifiers=scope_identifiers, mode="config")
+    delete_config(
+        data_store=data_store,
+        namespace=namespace,
+        scope_identifiers=scope_identifiers,
+        mode="config",
+    )
 
     for path in config_paths:
         assert not data_store.exists(path)
@@ -146,9 +161,13 @@ def test_delete_config_delete_defaults_removes_all(data_store):
     scope_identifiers = {"hostname": "w11dt000001", "subject_id": "614173"}
     all_paths = _software_a_config_paths(data_store) + _software_a_default_paths(data_store)
 
-    delete_config(data_store=data_store, namespace=namespace,
-                       scope_identifiers=scope_identifiers, mode="config",
-                       delete_defaults=True)
+    delete_config(
+        data_store=data_store,
+        namespace=namespace,
+        scope_identifiers=scope_identifiers,
+        mode="config",
+        delete_defaults=True,
+    )
 
     for path in all_paths:
         assert not data_store.exists(path)
@@ -160,8 +179,7 @@ def test_delete_config_default_scope_only(data_store):
     config_path = data_store.rootdir / Path("defaults/software_a/config.yml")
     default_path = data_store.rootdir / Path("defaults/software_a/default.yml")
 
-    delete_config(data_store=data_store, namespace=namespace,
-                       scope_identifiers={}, mode="config")
+    delete_config(data_store=data_store, namespace=namespace, scope_identifiers={}, mode="config")
 
     assert not data_store.exists(config_path)
     assert data_store.exists(default_path)
@@ -170,6 +188,9 @@ def test_delete_config_default_scope_only(data_store):
 def test_delete_config_missing_mode_raises(data_store):
     """A mode absent from the override stack raises FileNotFoundError."""
     with pytest.raises(FileNotFoundError):
-        delete_config(data_store=data_store, namespace="software_a",
-                           scope_identifiers={"hostname": "w11dt000001"},
-                           mode="config_new")
+        delete_config(
+            data_store=data_store,
+            namespace="software_a",
+            scope_identifiers={"hostname": "w11dt000001"},
+            mode="config_new",
+        )

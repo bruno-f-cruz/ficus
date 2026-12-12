@@ -1,4 +1,4 @@
-#from contextlib import contextmanager
+# from contextlib import contextmanager
 
 from kazoo.client import KazooClient, KazooState
 from kazoo.handlers.threading import KazooTimeoutError
@@ -30,6 +30,7 @@ ZK_UNAVAILABLE_ERRORS = (
 
 # Reads retry through a brief disconnect
 READ_RETRY = KazooRetry(max_tries=3, delay=0.1, backoff=2, max_delay=1.0)
+
 
 class ZKConnection:
     """One ZooKeeper connection shared by every call on a store, opened on first use.
@@ -91,8 +92,14 @@ class ZKConnection:
 class ZKStore(DataStore):
     """CRUD functions for Zookeeper-based data store."""
 
-    def __init__(self, hosts: list[str], rootdir: Path | str, scopes: set[str],
-                 create_missing_scopes: bool = True, timeout: float = 15.0):
+    def __init__(
+        self,
+        hosts: list[str],
+        rootdir: Path | str,
+        scopes: set[str],
+        create_missing_scopes: bool = True,
+        timeout: float = 15.0,
+    ):
         """
         Parameters
         ----------
@@ -106,15 +113,17 @@ class ZKStore(DataStore):
         self.timeout = timeout
         self._connection = ZKConnection(hosts, timeout)
         self._path_versions = {}  # dict of all file reads to track versions
-                                  # when calling update() on the same path.
-        super().__init__(rootdir=rootdir, scopes=scopes,
-                         create_missing_scopes=create_missing_scopes)
+        # when calling update() on the same path.
+        super().__init__(
+            rootdir=rootdir, scopes=scopes, create_missing_scopes=create_missing_scopes
+        )
 
     def close(self) -> None:
         self._connection.close()
 
     def _read(self, func, *args, **kwargs):
         """Call a read-only or idempotent ZooKeeper command, retrying a brief disconnect."""
+
         def attempt():
             self._connection.ensure_connected()
             return func(*args, **kwargs)
@@ -165,8 +174,9 @@ class ZKStore(DataStore):
                 stat = self._write(zk.set, path.as_posix(), data, version=version)
                 self._path_versions[path.as_posix()] = stat.version
             except ZKBadVersionError:
-                raise BadVersionError(f"Content at {path} has been updated by "
-                                      f"another entity since reading.")
+                raise BadVersionError(
+                    f"Content at {path} has been updated by another entity since reading."
+                )
 
     def delete(self, path: Path | str, recursive: bool = False) -> None:
         path = self._sanitize(path)
@@ -184,7 +194,7 @@ class ZKStore(DataStore):
         with self._connection as zk:
             exists = self._read(zk.exists, path.as_posix())
             return exists
-            #return zk.exists(path.as_posix())
+            # return zk.exists(path.as_posix())
 
     def is_file(self, path: Path | str) -> bool:
         path = self._sanitize(path)

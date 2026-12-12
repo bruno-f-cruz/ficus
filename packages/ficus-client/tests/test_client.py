@@ -1,4 +1,5 @@
 """Unit tests for FicusClient — all HTTP calls are intercepted by ``responses``."""
+
 import json
 
 import pytest
@@ -63,7 +64,10 @@ def test_validate_scopes_server_error_raises(client: FicusClient):
 
 
 def test_cache_file_name_format(client: FicusClient):
-    assert client._cache_file_path("ns", "dev.yml", {"b": "2", "a": "1"}).name == "ns_a-1_b-2_dev.yml.json"
+    assert (
+        client._cache_file_path("ns", "dev.yml", {"b": "2", "a": "1"}).name
+        == "ns_a-1_b-2_dev.yml.json"
+    )
 
 
 def test_cache_file_name_scope_order_is_deterministic(client: FicusClient):
@@ -158,14 +162,18 @@ def test_get_config_safe_returns_validated_model_and_saves_cache(client: FicusCl
 def test_get_config_safe_falls_back_to_cache_on_network_error(client: FicusClient):
     client._save_cache("app", None, None, data={"field1": "cached", "field2": 7})
     with rsps.RequestsMock() as rm:
-        rm.add(rsps.GET, f"{BASE_URL}/v1/configs/app", body=requests.exceptions.ConnectionError("down"))
+        rm.add(
+            rsps.GET, f"{BASE_URL}/v1/configs/app", body=requests.exceptions.ConnectionError("down")
+        )
         result = client.get_config_safe("app", model=SampleModel)
     assert isinstance(result, SampleModel) and result.field1 == "cached"
 
 
 def test_get_config_safe_raises_when_no_cache_and_network_error(client: FicusClient):
     with rsps.RequestsMock() as rm:
-        rm.add(rsps.GET, f"{BASE_URL}/v1/configs/app", body=requests.exceptions.ConnectionError("down"))
+        rm.add(
+            rsps.GET, f"{BASE_URL}/v1/configs/app", body=requests.exceptions.ConnectionError("down")
+        )
         with pytest.raises(requests.exceptions.ConnectionError):
             client.get_config_safe("app")
 
@@ -219,9 +227,7 @@ def test_post_config_file_can_create_a_namespace(client: FicusClient):
         f"{BASE_URL}/v1/configs/app",
         status=201,
         match=[
-            matchers.query_param_matcher(
-                {"create_missing_namespace": "True"}, strict_match=False
-            )
+            matchers.query_param_matcher({"create_missing_namespace": "True"}, strict_match=False)
         ],
     )
     client.post_config_file("app", {"x": 1}, create_if_missing=True)

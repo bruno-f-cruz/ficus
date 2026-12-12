@@ -51,6 +51,7 @@ def _deep_update_existing_destructive(dest, source):
             else:
                 dest[key] = source.pop(key)
 
+
 def deep_diff(dict1: dict, dict2: dict) -> tuple[dict, dict, dict]:
     """Recursively compare dict2 against dict1.
 

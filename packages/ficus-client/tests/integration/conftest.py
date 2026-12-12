@@ -1,6 +1,7 @@
 """Session-scoped fixture that starts a real Ficus HTTP server backed by a
 FileSysStore, so integration tests can hit actual HTTP endpoints instead of
 relying on ASGI test transports that bypass the network stack."""
+
 import socket
 import threading
 import time
@@ -79,4 +80,3 @@ def ficus_server(tmp_path_factory, store_structure):
 @pytest.fixture
 def integration_client(ficus_server, tmp_path) -> FicusClient:
     return FicusClient(base_url=ficus_server, cache_dir=tmp_path)
-

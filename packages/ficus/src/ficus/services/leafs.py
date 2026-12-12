@@ -46,6 +46,7 @@ def read_leaf(
     content = data_store.read(file).decode()
     return content, file.suffix
 
+
 def read_leaf_data(
     data_store: DataStore,
     namespace: str,
@@ -56,6 +57,7 @@ def read_leaf_data(
     content, suffix = read_leaf(data_store, namespace, scope, scope_identifier, mode)
     return _validate_and_convert_to_dict(suffix, content.encode())
 
+
 def create_leaf(
     data_store: DataStore,
     namespace: str,
@@ -65,7 +67,7 @@ def create_leaf(
     mode: str = DEFAULT_MODE,
     content: str = "",
     overwrite: bool = False,
-)-> str:
+) -> str:
     """Create a single leaf based on namespace, mode, scope, and identifier."""
     scope_identifiers = {scope: scope_identifier} if scope is not None else None
     paths = _get_all_search_paths(data_store, namespace, scope_identifiers)
@@ -80,6 +82,7 @@ def create_leaf(
     else:
         data_store.create(file_path, content.encode())
     return content
+
 
 def create_leaf_from_data(
     data_store: DataStore,
@@ -103,6 +106,7 @@ def create_leaf_from_data(
     )
     return _validate_and_convert_to_dict(suffix, new_content.encode())
 
+
 def update_leaf_data(
     data_store: DataStore,
     namespace: str,
@@ -125,6 +129,7 @@ def update_leaf_data(
         overwrite=True,
     )
     return result_data
+
 
 def delete_leaf(
     data_store: DataStore,

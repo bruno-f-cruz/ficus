@@ -4,8 +4,6 @@ Router tests for GET/POST/PATCH/DELETE /v1/leaves/{namespace}[/raw].
 These tests focus on routing behaviour, response shapes, and HTTP status codes.
 Service-layer logic is covered by tests/unit/services/test_leaf_crud.py.
 """
-import pytest
-
 
 BASE = "/v1/leaves"
 
@@ -13,6 +11,7 @@ BASE = "/v1/leaves"
 # ---------------------------------------------------------------------------
 # GET /{namespace}  →  parsed dict
 # ---------------------------------------------------------------------------
+
 
 def test_get_leaf_data_returns_parsed_dict(client):
     response = client.get(f"{BASE}/software_a")
@@ -29,17 +28,14 @@ def test_get_leaf_data_with_scope(client):
     assert response.status_code == 200
     assert "computer-default-value" in response.json()
 
+
 def test_get_leaf_data_with_mode(client):
     response = client.get(
         f"{BASE}/software_a",
         params={"mode": "config"},
     )
     assert response.status_code == 200
-    expected = {
-                        "name": "config",
-                        "scope": "default",
-                        "default-layer-value": "beep beep"
-                    }
+    expected = {"name": "config", "scope": "default", "default-layer-value": "beep beep"}
     assert response.json() == expected
 
 
@@ -51,6 +47,7 @@ def test_get_leaf_data_not_found_returns_404(client):
 # ---------------------------------------------------------------------------
 # scope / scope_identifier pair validation
 # ---------------------------------------------------------------------------
+
 
 def test_get_leaf_scope_without_identifier_returns_422(client):
     response = client.get(f"{BASE}/software_a", params={"scope": "hostname"})
@@ -67,6 +64,7 @@ def test_get_leaf_identifier_without_scope_returns_422(client):
 # ---------------------------------------------------------------------------
 # GET /{namespace}/raw  →  {"content": str, "suffix": str}
 # ---------------------------------------------------------------------------
+
 
 def test_get_leaf_raw_returns_content_and_suffix(client):
     response = client.get(f"{BASE}/software_a/raw")
@@ -94,6 +92,7 @@ def test_get_leaf_raw_not_found_returns_404(client):
 # ---------------------------------------------------------------------------
 # POST /{namespace}  →  create from dict body
 # ---------------------------------------------------------------------------
+
 
 def test_post_leaf_data_creates_leaf(client):
     response = client.post(
@@ -127,6 +126,7 @@ def test_post_leaf_data_overwrite_succeeds(client):
 # ---------------------------------------------------------------------------
 # POST /{namespace}/raw  →  create from raw string
 # ---------------------------------------------------------------------------
+
 
 def test_post_leaf_raw_creates_leaf(client):
     response = client.post(
@@ -173,6 +173,7 @@ def test_post_leaf_raw_conflict_returns_409(client):
 # PATCH /{namespace}  →  deep-merge dict into existing leaf
 # ---------------------------------------------------------------------------
 
+
 def test_patch_leaf_data_merges_keys(client):
     response = client.patch(
         f"{BASE}/software_a",
@@ -192,6 +193,7 @@ def test_patch_leaf_data_not_found_returns_404(client):
 # ---------------------------------------------------------------------------
 # DELETE /{namespace}
 # ---------------------------------------------------------------------------
+
 
 def test_delete_leaf_returns_leaf_path(client):
     response = client.delete(f"{BASE}/software_a")
