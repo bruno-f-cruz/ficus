@@ -12,6 +12,8 @@ Simple client for fetching/posting configs to the Ficus API server. Client provi
 pip install ficus-client   # or: uv add ficus-client
 ```
 
+The client version tracks the Ficus server version (both are released together).
+
 ### Example
 
 ```python

@@ -7,9 +7,30 @@ on:
       - main
       - dev*
       - release*
+  release:
+    types: [published]
   workflow_dispatch:
 
 jobs:
+  # On a release, first check its tag (see "Releasing" in the README): an
+  # invalid tag fails the run before anything else runs.
+  release-tag:
+    name: Check release tag
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+
+      - id: tag
+        uses: ./.github/actions/check-release-tag
+        with:
+          tag: ${{ github.event.release.tag_name }}
+          prerelease: ${{ github.event.release.prerelease }}
+
   # ╔──────────────────────────╗
   # │   _____         _        │
   # │  |_   _|__  ___| |_ ___  │
@@ -22,9 +43,14 @@ jobs:
   # Each check runs even if an earlier one failed, so every result is reported.
   checks:
     name: Lint, types and build
+    needs: release-tag
+    # release-tag is skipped outside releases: run then too, but not after it fails.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags are needed: package versions come from them
 
       - uses: astral-sh/setup-uv@v10.4.2
         with:
@@ -64,6 +90,8 @@ jobs:
 
   tests:
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    needs: release-tag
+    if: ${{ !failure() && !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -85,3 +113,158 @@ jobs:
 
       - name: Run python unit tests
         run: uv run pytest
+
+  # ╔─────────────────────────────────────────────────────────────────╗
+  # │   ____        _     _ _        ____      _                      │
+  # │  |  _ \ _   _| |__ | (_) ___  |  _ \ ___| | ___  __ _ ___  ___  │
+  # │  | |_) | | | | '_ \| | |/ __| | |_) / _ \ |/ _ \/ _` / __|/ _ \ │
+  # │  |  __/| |_| | |_) | | | (__  |  _ <  __/ |  __/ (_| \__ \  __/ │
+  # │  |_|    \__,_|_.__/|_|_|\___| |_| \_\___|_|\___|\__,_|___/\___| │
+  # │                                                                 │
+  # ╚─────────────────────────────────────────────────────────────────╝
+
+  # Versions come from the git tag (hatch-vcs), so a release needs no version
+  # commit: building at the release's tag gives both packages its version.
+  build-release:
+    runs-on: ubuntu-latest
+    name: Build from release tag
+    needs: [release-tag, checks, tests]
+    if: github.event_name == 'release' && github.event.action == 'published'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0 # tags are needed: the version comes from the release tag
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      # Only the client goes to PyPI; the server is published as a container.
+      - name: Build publishable packages
+        run: uv build --package ficus-client
+
+      # The tag's format was checked by release-tag; this catches a tag that does
+      # not point at the built commit (hatch-vcs would then make a dev version).
+      - name: Check the built version matches the release tag
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          uv run --no-project --with packaging python - <<'EOF'
+          import os
+          from pathlib import Path
+          from packaging.version import Version
+
+          tag = Version(os.environ["TAG"].removeprefix("v"))
+          for wheel in Path("dist").glob("*.whl"):
+              built = Version(wheel.name.split("-")[1])
+              if built != tag:
+                  raise SystemExit(f"{wheel.name}: built version {built} != release tag {tag}")
+              print(f"{wheel.name}: version {built} matches the release tag")
+          EOF
+
+      - name: Upload wheels as artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+
+  # ╔────────────────────────────────────────╗
+  # │   ____        _     _ _     _          │
+  # │  |  _ \ _   _| |__ | (_)___| |__       │
+  # │  | |_) | | | | '_ \| | / __| '_ \      │
+  # │  |  __/| |_| | |_) | | \__ \ | | |     │
+  # │  |_|    \__,_|_.__/|_|_|___/_| |_|     │
+  # │                                        │
+  # ╚────────────────────────────────────────╝
+
+  publish-to-pypi:
+    runs-on: ubuntu-latest
+    name: Publish to PyPI
+    needs: build-release
+    permissions:
+      contents: write # attach the wheels to the GitHub release
+    steps:
+      - name: Download wheels artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Publish to PyPI
+        run: uv publish --token ${{ secrets.AIND_PYPI_TOKEN }}
+
+      - name: Upload wheels to GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: dist/*
+
+  # ╔────────────────────────────────────────────────────────╗
+  # │    ____            _        _                          │
+  # │   / ___|___  _ __ | |_ __ _(_)_ __   ___ _ __          │
+  # │  | |   / _ \| '_ \| __/ _` | | '_ \ / _ \ '__|         │
+  # │  | |__| (_) | | | | || (_| | | | | |  __/ |            │
+  # │   \____\___/|_| |_|\__\__,_|_|_| |_|\___|_|            │
+  # │                                                        │
+  # ╚────────────────────────────────────────────────────────╝
+  # The Ficus server image, in ghcr.io/<owner>/ficus, only once checks and tests pass:
+  #
+  #   push to main          dev build:  :<commit sha> (what deployments pin) and :main.
+  #                         Its package version is 0.0.0.
+  #   published release     versioned:  :X.Y.Z, plus :X.Y and :latest unless it is a pre-release.
+  #                         Its package version is the release's (vX.Y.Z or vX.Y.Z-rc.N).
+  publish-container:
+    name: Publish container
+    needs: [release-tag, checks, tests]
+    # release-tag is skipped on a push to main: require only that nothing failed.
+    if: >-
+      !failure() && !cancelled()
+      && needs.checks.result == 'success' && needs.tests.result == 'success'
+      && (github.event_name == 'release'
+          || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Set image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.image.outputs.name }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ github.sha }},enable=${{ github.event_name == 'push' }}
+            type=raw,value=main,enable=${{ github.event_name == 'push' }}
+            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' }}
+            type=raw,value=latest,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          # Includes org.opencontainers.image.source, version and revision.
+          labels: ${{ steps.meta.outputs.labels }}
+          # The build context has no .git, so the release's version is passed in.
+          build-args: |
+            FICUS_VERSION=${{ github.event_name == 'release' && needs.release-tag.outputs.version || '0.0.0' }}

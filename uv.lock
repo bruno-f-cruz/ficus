@@ -396,7 +396,6 @@ standard = [
 
 [[package]]
 name = "ficus"
-version = "0.3.0"
 source = { editable = "packages/ficus" }
 dependencies = [
     { name = "fastapi", extra = ["standard"] },
@@ -419,7 +418,6 @@ requires-dist = [
 
 [[package]]
 name = "ficus-client"
-version = "0.3.0"
 source = { editable = "packages/ficus-client" }
 dependencies = [
     { name = "platformdirs" },

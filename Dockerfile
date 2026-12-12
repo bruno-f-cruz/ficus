@@ -12,9 +12,12 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --package ficus --no-install-workspace --no-cache
 
-# Then the application.
+# Then the application. The package version normally comes from the git tag,
+# but .git is not in the build context: release builds pass it in instead
+# (the publish-container job in ficus-cicd.yml); other builds fall back to 0.0.0.
 COPY . /app
-RUN uv sync --frozen --no-dev --package ficus --no-cache
+ARG FICUS_VERSION=0.0.0
+RUN SETUPTOOLS_SCM_PRETEND_VERSION=${FICUS_VERSION} uv sync --frozen --no-dev --package ficus --no-cache
 
 # Place executables in the environment
 ENV PATH="/app/.venv/bin:$PATH"

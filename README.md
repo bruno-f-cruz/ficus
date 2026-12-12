@@ -450,3 +450,27 @@ CI runs the tests on Linux, Windows and macOS, with every supported Python (3.11
 ```bash
 uv run --python 3.11 pytest
 ```
+
+### Versioning
+
+Neither package has a version in its `pyproject.toml`: both take it from the latest git tag (via [hatch-vcs](https://github.com/ofek/hatch-vcs)), so the server and the client always share a version. On a commit after `v0.4.0` you get a development version such as `0.4.1.dev3+g1a2b3c4`.
+
+### Releasing
+
+A release is made by publishing a [GitHub Release](https://github.com/AllenNeuralDynamics/ficus/releases/new) on the commit to release, with a new tag. Its tag must be one of:
+
+| Tag | Kind | Mark as pre-release? | PyPI version | Image tags |
+| --- | --- | --- | --- | --- |
+| `vX.Y.Z`, e.g. `v0.4.0` | release | no | `0.4.0` | `:0.4.0`, `:0.4`, `:latest` |
+| `vX.Y.Z-rc.N`, e.g. `v0.4.0-rc.1` | release candidate | yes | `0.4.0rc1` | `:0.4.0-rc.1` |
+| `vX.Y.Z-beta.N` / `vX.Y.Z-alpha.N` | beta / alpha | yes | `0.4.0b1` / `0.4.0a1` | `:0.4.0-beta.1` / `:0.4.0-alpha.1` |
+
+These are the versions that are valid both for PyPI ([PEP 440](https://peps.python.org/pep-0440/)) and for container tags ([semver](https://semver.org/)). Anything else (`v0.4.0rc1`, `v0.4.0-rc1`, `0.4.0`, `v0.4`, ...) is rejected, and so is a tag whose pre-release part does not match the release's "Set as a pre-release" box. The check (`.github/actions/check-release-tag`) is the first job of the release run, so a bad tag fails the run at once and nothing is published. To fix it, delete the release and its tag, and release again with a valid tag.
+
+Publishing the release then runs `ficus-cicd.yml`, which:
+
+1. runs the checks and the tests,
+2. only if they all pass, builds `ficus-client` at the tag, checks its version matches the tag, publishes it to PyPI and attaches the wheel and sdist to the release,
+3. and, also only if they all pass, builds the server image with the release's version and pushes it with the image tags above.
+
+Every push to `main` also publishes a development image, `:<commit sha>` and `:main`, whose server version is `0.0.0`, once that commit's checks and tests pass. Deployments pin an image tag, either a commit sha or a release version.
