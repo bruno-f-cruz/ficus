@@ -1,15 +1,22 @@
 from pathlib import Path
 
 from ficus.database.data_store import DataStore
+from ficus.schemas.configs import ConfigData, ConfigObject, DryRunChange
 from ficus.services.configs import get_config, save_config
-from ficus.services.utils import _validate_and_convert_to_bytes, _validate_and_convert_to_dict
+from ficus.services.utils import (
+    DEFAULT_MODE,
+    VALID_EXTENSIONS_TYPE,
+    ScopeName,
+    _validate_and_convert_to_bytes,
+    _validate_and_convert_to_dict,
+)
 from ficus.utils.dict_merge import _deep_update
 
 
 class PreviewStore(DataStore):
     """Keep proposed writes in memory while reading unchanged files from the real store."""
 
-    def __init__(self, source: DataStore):
+    def __init__(self, source: DataStore) -> None:
         self.source = source
         self.rootdir = source.rootdir
         self.scopes = source.scopes
@@ -33,9 +40,10 @@ class PreviewStore(DataStore):
     def read(self, path: Path | str) -> bytes:
         path = self._sanitize(path)
         if path in self.files:
-            if self.files[path] is None:
+            data = self.files[path]
+            if data is None:  # deleted in the preview
                 raise FileNotFoundError(path)
-            return self.files[path]
+            return data
         return self.source.read(path)
 
     def update(self, path: Path | str, data: bytes, force: bool = False) -> None:
@@ -75,10 +83,10 @@ def preview_config(
     data_store: DataStore,
     namespace: str,
     path: Path,
-    data: dict,
+    data: ConfigData,
     mode: str,
     scope_identifiers: dict[str, str],
-):
+) -> ConfigObject:
     config = get_config(data_store, namespace, mode=mode, scope_identifiers=scope_identifiers)
     if path not in config.override_stack:
         raise ValueError(f"Path is not in the config override stack: {path}")
@@ -88,21 +96,40 @@ def preview_config(
     return get_config(overlay, namespace, mode=mode, scope_identifiers=scope_identifiers)
 
 
-def dry_run_save_config(data_store: DataStore, **save_options) -> list[dict]:
+def dry_run_save_config(
+    data_store: DataStore,
+    namespace: str,
+    scope_identifiers: dict[ScopeName, str],
+    data: ConfigData,
+    mode: str = DEFAULT_MODE,
+    suffix: VALID_EXTENSIONS_TYPE | None = None,
+    overwrite_defaults: bool = False,
+    append_new_fields_to_last_scope: bool = False,
+    create_missing_namespace: bool = True,
+) -> list[DryRunChange]:
+    """Run save_config (same parameters) against a preview of the store: what it would change."""
     overlay = PreviewStore(data_store)
-    save_config(overlay, **save_options)
-    changes = []
+    save_config(
+        overlay,
+        namespace=namespace,
+        scope_identifiers=scope_identifiers,
+        data=data,
+        mode=mode,
+        suffix=suffix,
+        overwrite_defaults=overwrite_defaults,
+        append_new_fields_to_last_scope=append_new_fields_to_last_scope,
+        create_missing_namespace=create_missing_namespace,
+    )
+    changes: list[DryRunChange] = []
     for path, proposed in overlay.files.items():
         previous = data_store.read(path) if data_store.exists(path) else None
         if previous == proposed:
             continue
         changes.append(
-            {
-                "path": str(path),
-                "before": _validate_and_convert_to_dict(path.suffix, previous)
-                if previous
-                else None,
-                "after": _validate_and_convert_to_dict(path.suffix, proposed) if proposed else None,
-            }
+            DryRunChange(
+                path=str(path),
+                before=_validate_and_convert_to_dict(path.suffix, previous) if previous else None,
+                after=_validate_and_convert_to_dict(path.suffix, proposed) if proposed else None,
+            )
         )
     return changes

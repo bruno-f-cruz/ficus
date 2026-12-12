@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from ficus.core.exceptions import PathIsDirectoryError, PathNotFoundError
 from ficus.database.data_store import DataStore
 from loguru import logger
@@ -6,7 +8,7 @@ from pathlib import Path
 import stat
 
 
-def ensure_write_permission(folder_path: str | Path):
+def ensure_write_permission(folder_path: str | Path) -> None:
     # ai-generated function to ensure folder has write permission.
 
     path = Path(folder_path)
@@ -33,7 +35,9 @@ def ensure_write_permission(folder_path: str | Path):
 
 
 class FileSysStore(DataStore):
-    def __init__(self, rootdir: Path | str, scopes: set[str], create_missing_scopes: bool = True):
+    def __init__(
+        self, rootdir: Path | str, scopes: Sequence[str], create_missing_scopes: bool = True
+    ) -> None:
         self.log = logger.bind(custom_name=self.__class__.__name__)
         ensure_write_permission(rootdir)
         super().__init__(

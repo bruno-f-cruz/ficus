@@ -15,13 +15,14 @@ from ficus.core.exceptions import (
     UnsupportedFileTypeError,
 )
 from ficus.database.data_store import DataStore
+from ficus.schemas.configs import ConfigData
 from pathlib import Path, PurePath
 
 DEFAULT_MODE = "default"
 SUFFIX_STR_TYPE = Annotated[str, StringConstraints(pattern=r"^\.")]
 VALID_EXTENSIONS_TYPE = Literal[".yaml", ".yml", ".json"]
 VALID_EXTENSIONS = {".yaml", ".yml", ".json"}
-DEFAULT_SUFFIX = ".yml"
+DEFAULT_SUFFIX: VALID_EXTENSIONS_TYPE = ".yml"
 
 
 ScopeName = str
@@ -122,7 +123,7 @@ def _ensure_paths(
                     raise InvalidNamespaceError(f"Namespace not found in defaults: {namespace}")
 
         else:
-            scope, identifier = _validate_single_scope(scope_identifier)
+            scope, identifier = _single_scope(scope_identifier)
             # Validate that scope exists in the datastore
             data_store.validate_scopes(scopes={scope}, create_missing=create_missing_scope)
 
@@ -162,19 +163,41 @@ def _get_parts_from_path(
     return namespace, scope_identifier, filename
 
 
-def _validate_single_scope(
-    scope_identifiers: dict[ScopeName, str] | None = None,
-) -> tuple[ScopeName | None, str | None]:
-    """Ensure that the scope_identifiers dict contains at most one item"""
-    scope, identifier = None, None
-    if scope_identifiers and len(scope_identifiers) > 1:
+def _single_scope(scope_identifiers: dict[ScopeName, str]) -> tuple[ScopeName, str]:
+    """Return the (scope, identifier) of a non-empty dict that must contain exactly one item."""
+    if len(scope_identifiers) > 1:
         raise MultipleScopeIdentifiersError(
             f"Multiple identifier names provided: {list(scope_identifiers.keys())}. "
             "Only one is allowed."
         )
-    if scope_identifiers:
-        ((scope, identifier),) = scope_identifiers.items()
+    ((scope, identifier),) = scope_identifiers.items()
     return scope, identifier
+
+
+def _validate_single_scope(
+    scope_identifiers: dict[ScopeName, str] | None = None,
+) -> tuple[ScopeName | None, str | None]:
+    """Ensure that the scope_identifiers dict contains at most one item"""
+    if not scope_identifiers:
+        return None, None
+    return _single_scope(scope_identifiers)
+
+
+def _scope_identifiers_from_parts(
+    scope: ScopeName | None, scope_identifier: str | None
+) -> dict[ScopeName, str] | None:
+    """The scope_identifiers dict of one scope, or None for the default scope (scope is None).
+
+    Raises
+    ------
+    ValueError
+        if a scope is given without its identifier.
+    """
+    if scope is None:
+        return None
+    if scope_identifier is None:
+        raise ValueError(f"scope '{scope}' needs a scope_identifier")
+    return {scope: scope_identifier}
 
 
 def _file_path_from_parts(
@@ -188,7 +211,7 @@ def _file_path_from_parts(
 
     The file is given by its namespace, mode, scope and identifier.
     """
-    scope_identifiers = {scope: scope_identifier} if scope is not None else None
+    scope_identifiers = _scope_identifiers_from_parts(scope, scope_identifier)
     paths = _get_all_search_paths(data_store, namespace, scope_identifiers)
     folder = paths[-1]
     files = data_store.list_files(folder)
@@ -230,7 +253,7 @@ def _find_first_invalid_subpath(
     return None
 
 
-def _validate_and_convert_to_bytes(suffix: str, data: dict) -> bytes:
+def _validate_and_convert_to_bytes(suffix: str, data: ConfigData) -> bytes:
     """
     Validates filename based on extension and converts data into bytes.
     Only attempts to validate/convert json and yaml files.
@@ -247,7 +270,7 @@ def _validate_and_convert_to_bytes(suffix: str, data: dict) -> bytes:
         raise ConfigSerializeError(f"Failed to serialize data for {suffix}")
 
 
-def _validate_and_convert_to_dict(suffix: str, data: bytes) -> dict:
+def _validate_and_convert_to_dict(suffix: str, data: bytes) -> ConfigData:
     """
     Validates filename based on extension and converts data into dictionary.
     Only attempts to validate/convert json and yaml files.
@@ -262,6 +285,11 @@ def _validate_and_convert_to_dict(suffix: str, data: bytes) -> dict:
                 data_as_dict = {}
         else:
             raise UnsupportedFileTypeError(f"Unsupported file type: {suffix}")
-        return data_as_dict
     except (json.JSONDecodeError, yaml.YAMLError):
         raise ConfigDecodeError(f"Failed to decode data for {suffix}")
+    # A config is a mapping: a file holding a list or a scalar is not one.
+    if not isinstance(data_as_dict, dict):
+        raise ConfigDecodeError(
+            f"Config data for {suffix} must be a mapping, got {type(data_as_dict).__name__}"
+        )
+    return data_as_dict

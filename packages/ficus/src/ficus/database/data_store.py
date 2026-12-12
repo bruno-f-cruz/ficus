@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from ficus.core.exceptions import InvalidScopeError
@@ -7,7 +8,9 @@ from ficus.core.exceptions import InvalidScopeError
 class DataStore(ABC):
     """Base Class for interacting with generic storage: Folders, Database, etc."""
 
-    def __init__(self, rootdir: Path | str, scopes: list[str], create_missing_scopes: bool = True):
+    def __init__(
+        self, rootdir: Path | str, scopes: Sequence[str], create_missing_scopes: bool = True
+    ) -> None:
         self.rootdir: Path = Path(rootdir)
         self.scopes: list[str] = list(scopes)  # precedence, lowest first
         self.validate_scopes(scopes, create_missing=create_missing_scopes)
@@ -36,9 +39,9 @@ class DataStore(ABC):
     def close(self) -> None:
         """Release the store's resources (e.g. a connection). Nothing to release by default."""
 
-    def validate_scopes(self, scopes: set[str], create_missing: bool = True):
+    def validate_scopes(self, scopes: Iterable[str], create_missing: bool = True) -> None:
         """Ensures scopes exist in the store."""
-        missing_scopes = set()
+        missing_scopes: set[str] = set()
         for scope in scopes:
             scope_path = self.rootdir / Path(scope)
             if not self.exists(self.rootdir / Path(scope)):

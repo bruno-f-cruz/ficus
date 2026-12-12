@@ -24,6 +24,7 @@ dev = [
     "pytest>=8.3.5",
     "responses>=0.25",
     "ruff>=0.15.15",
+    "types-requests>=2.32",
     "uvicorn>=0.34",
 ]
 

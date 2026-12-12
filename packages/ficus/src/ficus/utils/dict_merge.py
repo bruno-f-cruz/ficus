@@ -2,7 +2,7 @@ from copy import deepcopy
 from typing import Any
 
 
-def _deep_update(mapping: dict, *updating_mappings: dict) -> dict:
+def _deep_update(mapping: dict[str, Any], *updating_mappings: dict[str, Any]) -> dict[str, Any]:
     """
     Merge two dictionaries together, with values from the updating_mapping taking precedence over
     mapping. Merges deeply (nested dictionaries will also merge) and handles overriding types.
@@ -32,7 +32,7 @@ def _deep_update(mapping: dict, *updating_mappings: dict) -> dict:
     return updated_mapping
 
 
-def _deep_update_existing_destructive(dest, source):
+def _deep_update_existing_destructive(dest: dict[str, Any], source: dict[str, Any]) -> None:
     """
     Recursively merge 'source' into 'dest' only if the keys exist in 'target'.
     Keys that are successfully merged are removed from 'source'.
@@ -52,7 +52,9 @@ def _deep_update_existing_destructive(dest, source):
                 dest[key] = source.pop(key)
 
 
-def deep_diff(dict1: dict, dict2: dict) -> tuple[dict, dict, dict]:
+def deep_diff(
+    dict1: dict[str, Any], dict2: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Recursively compare dict2 against dict1.
 
     Returns:
@@ -67,9 +69,9 @@ def deep_diff(dict1: dict, dict2: dict) -> tuple[dict, dict, dict]:
     >>> deep_diff({"a": 1, "b": {"c": 2, "d": 3}}, {"a": 1, "b": {"c": 5}, "e": None})
     ({'a': 1}, {'b': {'c': 5}, 'e': None}, {'b': {'d': 3}})
     """
-    same: dict = {}
-    different: dict = {}
-    removed: dict = {}
+    same: dict[str, Any] = {}
+    different: dict[str, Any] = {}
+    removed: dict[str, Any] = {}
     for key, value in dict2.items():
         if key not in dict1:
             different[key] = value
@@ -91,7 +93,7 @@ def deep_diff(dict1: dict, dict2: dict) -> tuple[dict, dict, dict]:
     return same, different, removed
 
 
-def flatten_recursive_dict(mapping: dict, key_prefix: str = "") -> dict[str, Any]:
+def flatten_recursive_dict(mapping: dict[str, Any], key_prefix: str = "") -> dict[str, Any]:
     """Flatten a nested dictionary, stringifying keys with dot notation for nested keys.
 
     An empty dict is kept as a value, so a field set to ``{}`` isn't lost.
@@ -101,7 +103,7 @@ def flatten_recursive_dict(mapping: dict, key_prefix: str = "") -> dict[str, Any
     >>> flatten_recursive_dict({'a': 1, 'b': {'c': 2, 'd': 3}, 'e': {}})
     {'a': 1, 'b.c': 2, 'b.d': 3, 'e': {}}
     """
-    flat_dict = {}
+    flat_dict: dict[str, Any] = {}
     for key, value in mapping.items():
         key = f"{key_prefix}.{key}" if key_prefix else str(key)
         if isinstance(value, dict) and value:

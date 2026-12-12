@@ -15,7 +15,8 @@ def test_dry_run_does_not_write_to_either_store(data_store):
         data={"default-default-value": "draft"},
         overwrite_defaults=True,
     )
-    assert changes[0]["after"]["default-default-value"] == "draft"
+    assert changes[0].after is not None
+    assert changes[0].after["default-default-value"] == "draft"
     assert data_store.read(path) == original_bytes
 
 

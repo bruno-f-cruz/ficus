@@ -441,7 +441,7 @@ These are the checks CI runs:
 uv run ruff format --check
 uv run ruff check
 uv run codespell
-uv run mypy      # both packages, strict (known errors: being worked down)
+uv run mypy      # both packages, strict
 uv run pytest
 ```
 

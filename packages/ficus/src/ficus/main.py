@@ -1,5 +1,6 @@
 import sys
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -17,7 +18,7 @@ from ficus.core.proxy import ForwardedPrefixMiddleware
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.remove()
     logger.add(sys.stderr, level=settings.log_level)
     logger.info("Starting Ficus API...")
@@ -49,7 +50,7 @@ app.include_router(router)
 
 
 @app.exception_handler(StoreUnavailableError)
-async def store_unavailable_handler(request: Request, exc: StoreUnavailableError):
+async def store_unavailable_handler(request: Request, exc: StoreUnavailableError) -> JSONResponse:
     return JSONResponse(status_code=503, content={"message": str(exc)})
 
 

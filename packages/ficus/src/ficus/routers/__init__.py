@@ -10,7 +10,7 @@ router = APIRouter(prefix="/v1")
 
 
 @router.get("/scopes")
-def get_scopes(data_store: DataStore = Depends(data_store)):
+def get_scopes(data_store: DataStore = Depends(data_store)) -> list[str]:
     return data_store.scopes
 
 
@@ -31,7 +31,9 @@ def get_scope_identifiers(
 
 @router.get("/settings")
 def get_settings(request: Request) -> FicusSettings:
-    return request.app.state.settings
+    # app.state is untyped: main.py's lifespan sets settings to the Settings.
+    settings: FicusSettings = request.app.state.settings
+    return settings
 
 
 router.include_router(configs_router)

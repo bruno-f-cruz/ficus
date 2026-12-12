@@ -16,6 +16,7 @@ from ficus.core.exceptions import (
 from ficus.database.data_store import DataStore
 from ficus.schemas.configs import (
     AcrossConfigItem,
+    ConfigData,
     ConfigErrorResponse,
     ConfigObject,
     FieldDeclaration,
@@ -34,7 +35,7 @@ def _leaves(config: ConfigObject) -> list[Leaf]:
     return config.leaves
 
 
-def _lookup(data: dict, field: str) -> tuple[bool, Any]:
+def _lookup(data: ConfigData, field: str) -> tuple[bool, Any]:
     """``(True, value)`` if ``field`` is in ``data``, else ``(False, None)``."""
     try:
         return True, glom.glom(data, field)
@@ -82,7 +83,7 @@ def find_redundant_declarations(
     """
     redundancies: list[FieldDeclaration] = []
     overrides: list[FieldDeclaration] = []
-    merged: dict = {}
+    merged: ConfigData = {}
     for leaf in _leaves(config):
         declared, value = _lookup(leaf.data, field)
         had_field, before = _lookup(merged, field)
@@ -104,7 +105,9 @@ def find_declarations_in_scope(
     return [
         declaration
         for declaration in get_all_field_declarations(config, field)
-        if declaration.source_leaf.mode == mode and declaration.source_leaf.scope == scope
+        if declaration.source_leaf is not None
+        and declaration.source_leaf.mode == mode
+        and declaration.source_leaf.scope == scope
     ]
 
 

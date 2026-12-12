@@ -5,6 +5,8 @@ These tests focus on routing behaviour, response shapes, and HTTP status codes.
 Service-layer logic is covered by tests/unit/services/test_leaf_crud.py.
 """
 
+from pathlib import PurePath
+
 BASE = "/v1/leaves"
 
 
@@ -198,7 +200,8 @@ def test_patch_leaf_data_not_found_returns_404(client):
 def test_delete_leaf_returns_leaf_path(client):
     response = client.delete(f"{BASE}/software_a")
     assert response.status_code == 200
-    assert "leaf_path" in response.json()
+    leaf_path = PurePath(response.json()["leaf_path"])
+    assert leaf_path.parts[-2:] == ("software_a", "default.yml")
 
 
 def test_delete_leaf_then_get_returns_404(client):

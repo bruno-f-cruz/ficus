@@ -14,11 +14,10 @@ from ficus.schemas.configs import (
     AcrossConfigResponse,
     ConfigDataResponse,
     ConfigResponse,
+    ConfigData,
     DryRunResponse,
 )
 from ficus.services.configs import (
-    DEFAULT_MODE,
-    VALID_EXTENSIONS_TYPE,
     get_config,
     save_config,
     update_config,
@@ -27,6 +26,7 @@ from ficus.services.configs import (
 )
 from ficus.services.inspectors import resolve_across
 from ficus.services.preview import dry_run_save_config, preview_config
+from ficus.services.utils import DEFAULT_MODE, VALID_EXTENSIONS_TYPE
 from ficus.utils.dict_merge import _deep_update
 from .utils import data_store
 
@@ -35,7 +35,7 @@ router = APIRouter(prefix="/configs")
 
 class PreviewRequest(BaseModel):
     path: Path
-    data: dict
+    data: ConfigData
 
 
 # We want to support arbitrary scopes passed in as query parameters but there's not a natural way
@@ -96,7 +96,7 @@ def get_config_endpoint(
 
 @router.post("/{namespace}", openapi_extra=scope_params_openapi)
 def save_config_endpoint(
-    data: dict,
+    data: ConfigData,
     namespace: str,
     mode: str = DEFAULT_MODE,
     suffix: VALID_EXTENSIONS_TYPE | None = None,
@@ -144,7 +144,7 @@ def save_config_endpoint(
 
 @router.patch("/{namespace}", openapi_extra=scope_params_openapi)
 def update_config_endpoint(
-    data: dict,
+    data: ConfigData,
     namespace: str,
     mode: str = DEFAULT_MODE,
     suffix: VALID_EXTENSIONS_TYPE | None = None,
