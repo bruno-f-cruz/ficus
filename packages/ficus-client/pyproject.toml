@@ -25,28 +25,6 @@ Repository = "https://github.com/AllenNeuralDynamics/ficus"
 Issues = "https://github.com/AllenNeuralDynamics/ficus/issues"
 Changelog = "https://github.com/AllenNeuralDynamics/ficus/releases"
 
-[dependency-groups]
-dev = [
-    "ficus",
-    "mypy>=1.19.1",
-    "pytest>=8.4.2",
-    "responses>=0.25",
-    "ruff>=0.15.15",
-    "uvicorn>=0.34",
-]
-
-[tool.uv.sources]
-ficus = { path = "../../", editable = true }
-
-[tool.pytest.ini_options]
-pythonpath = ["src", "tests"]
-markers = [
-    "integration: tests that run against a live Ficus server instance (requires ficus dep)",
-]
-
 [build-system]
 requires = ["uv_build>=0.8.22,<0.14"]
 build-backend = "uv_build"
-
-[tool.ruff]
-line-length = 100

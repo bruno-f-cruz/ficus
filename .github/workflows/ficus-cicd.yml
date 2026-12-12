@@ -1,0 +1,87 @@
+name: Ficus test suite
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev*
+      - release*
+  workflow_dispatch:
+
+jobs:
+  # ╔──────────────────────────╗
+  # │   _____         _        │
+  # │  |_   _|__  ___| |_ ___  │
+  # │    | |/ _ \/ __| __/ __| │
+  # │    | |  __/\__ \ |_\__ \ │
+  # │    |_|\___||___/\__|___/ │
+  # │                          │
+  # ╚──────────────────────────╝
+  # Lint, spelling, types and packaging: independent of OS and Python, so run once.
+  # Each check runs even if an earlier one failed, so every result is reported.
+  checks:
+    name: Lint, types and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install python dependencies
+        id: install
+        run: uv sync --all-packages
+
+      - name: Run ruff format
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run ruff format --check
+
+      - name: Run ruff check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run ruff check
+
+      - name: Run codespell
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run codespell
+
+      # Both packages, in strict mode: see [tool.mypy] in pyproject.toml.
+      - name: Run mypy
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run mypy
+
+      - name: Build all packages
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv build --all-packages
+
+      - name: Check for uncommitted changes
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          git config --global core.safecrlf false
+          git diff --exit-code || (echo "Untracked changes found" && exit 1)
+
+  tests:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The server runs on Linux; the client on Windows rigs and developers' machines.
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Every version the packages support (requires-python >= 3.11).
+        python-version: ["3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install python dependencies
+        run: uv sync --all-packages
+
+      - name: Run python unit tests
+        run: uv run pytest

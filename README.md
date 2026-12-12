@@ -10,7 +10,7 @@ It features:
 * Store, update, and maintain multiple configs for many kinds of software in one place.
 * Configureable data store
 * Various usage patterns depending on scale
-  * Pull down configs from a centralized location with a REST API and client ([`ficus-client`](packages/ficus-client)) to handle concurrent connections
+  * Pull down configs from a centralized location with a REST API and client ([`ficus-client`](packages/ficus-client), on PyPI) to handle concurrent connections
   * OR import ficus as a library and use its utility functions to manage config data distributed throughout multiple files.
 
 Use cases might include:
@@ -409,18 +409,43 @@ Then, from the client software, you'd have to perform three separate `get_config
     git clone https://github.com/AllenNeuralDynamics/ficus.git
     ```
 
+1. Install both packages and the dev tools (one shared environment for the workspace)
+
+    ```bash
+    uv sync
+    ```
+
 1. Run the following code in the project to start up local instance of API server
 
     ```bash
-    uv run fastapi dev 
+    uv run fastapi dev packages/ficus/src/ficus/main.py
     ```
 
 1. Go to http://127.0.0.1:8000/docs to test endpoints 
 
+### Repository Layout
+
+The repository is a [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/) with two packages side by side. The root `pyproject.toml` holds no package, only the shared dev tools and their settings.
+
+| Package | Path | Published as |
+| --- | --- | --- |
+| `ficus` (server) | `packages/ficus` | container image, `ghcr.io/allenneuraldynamics/ficus` |
+| `ficus-client` | `packages/ficus-client` | [PyPI](https://pypi.org/project/ficus-client/): `pip install ficus-client` |
+
 ### Test, Type, Lint
 
-Use tox to run testing, typing, and linting
+These are the checks CI runs:
 
 ```bash
-tox -e test,type,lint
+uv run ruff format --check
+uv run ruff check
+uv run codespell
+uv run mypy      # both packages, strict (known errors: being worked down)
+uv run pytest
+```
+
+CI runs the tests on Linux, Windows and macOS, with every supported Python (3.11 to 3.13). To try another Python locally:
+
+```bash
+uv run --python 3.11 pytest
 ```
